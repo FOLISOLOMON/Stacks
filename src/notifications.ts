@@ -29,7 +29,7 @@ export async function ensureNotificationPermission(): Promise<boolean> {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('stackz-reminders', {
         name: 'Savings Reminders',
-        importance: AndroidImportance.DEFAULT,
+        importance: AndroidImportance.HIGH,
       });
     }
 
@@ -127,16 +127,44 @@ export async function rescheduleAllReminders(): Promise<void> {
             title: 'STACKZ Reminder',
             body: `Today's STACKZ amount for ${plan.name}: ${formatCurrency(expected)}`,
             data: { planId: plan.id, dayNumber: dayNum },
-            ...(Platform.OS === 'android' ? { channelId: 'stackz-reminders' } : {}),
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: fireDate,
+            ...(Platform.OS === 'android' ? { channelId: 'stackz-reminders' } : {}),
           },
         });
       }
     }
   } catch {
     // Non-fatal on simulators or restricted environments
+  }
+}
+
+/**
+ * Schedule a one-off local test notification in 5 seconds so users can verify
+ * device reminder delivery immediately.
+ */
+export async function sendTestReminderNotification(): Promise<boolean> {
+  try {
+    if (Platform.OS === 'web') return false;
+    const granted = await ensureNotificationPermission();
+    if (!granted) return false;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'STACKZ Test Reminder',
+        body: 'Notifications are working! Your daily savings reminders will appear like this.',
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: 5,
+        repeats: false,
+        ...(Platform.OS === 'android' ? { channelId: 'stackz-reminders' } : {}),
+      },
+    });
+    return true;
+  } catch {
+    return false;
   }
 }

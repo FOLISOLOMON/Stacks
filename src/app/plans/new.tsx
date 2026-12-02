@@ -19,8 +19,10 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { createFlexiblePlan, createIncreasingPlan } from '../../db';
 import {
   buildSchedule,
+  expectedAmount,
   formatCurrency,
   formatDisplayDate,
+  getPriorCycleDays,
   MAX_CYCLE_DURATION_DAYS,
   parseCurrencyToPesewas,
   toDateString,
@@ -39,6 +41,7 @@ export default function NewPlanScreen() {
   const [dailyIncreaseText, setDailyIncreaseText] = useState('1');
   const [durationText, setDurationText] = useState('30');
   const [startDateStr, setStartDateStr] = useState(toDateString());
+  const [selectedPriorDays, setSelectedPriorDays] = useState<number[]>([]);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [reminderTime, setReminderTime] = useState('09:00');
@@ -46,6 +49,7 @@ export default function NewPlanScreen() {
 
   // Flexible fields
   const [suggestedAmountText, setSuggestedAmountText] = useState('');
+  const [flexInitialText, setFlexInitialText] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -68,6 +72,31 @@ export default function NewPlanScreen() {
     () => schedulePreview.reduce((sum, item) => sum + item.expectedPesewas, 0),
     [schedulePreview]
   );
+
+  const todayStr = toDateString();
+  const priorInfo = useMemo(() => {
+    const dur = durationValid ? parsedDuration : 30;
+    return getPriorCycleDays(startDateStr, dur, todayStr);
+  }, [startDateStr, durationValid, parsedDuration, todayStr]);
+
+  const activePriorDays = useMemo(
+    () => selectedPriorDays.filter((d) => priorInfo.priorDays.includes(d)),
+    [selectedPriorDays, priorInfo.priorDays]
+  );
+
+  const priorSavedTotal = useMemo(() => {
+    if (parsedStart === null || parsedIncrease === null) return 0;
+    return activePriorDays.reduce(
+      (sum, day) => sum + expectedAmount(parsedStart, parsedIncrease, day),
+      0
+    );
+  }, [activePriorDays, parsedStart, parsedIncrease]);
+
+  function togglePriorDay(day: number) {
+    setSelectedPriorDays((prev) =>
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]
+    );
+  }
 
   async function handleToggleReminder(nextVal: boolean) {
     if (nextVal) {
@@ -111,6 +140,14 @@ export default function NewPlanScreen() {
           return;
         }
 
+        if (priorInfo.cycleAlreadyElapsed) {
+          Alert.alert(
+            'Start Date Too Far Back',
+            `That start date is already past a ${parsedDuration}-day cycle. Choose a more recent start date.`
+          );
+          return;
+        }
+
         const { plan } = await createIncreasingPlan({
           name: trimmedName,
           startAmountPesewas: parsedStart,
@@ -119,6 +156,7 @@ export default function NewPlanScreen() {
           startDate: startDateStr,
           reminderEnabled,
           reminderTime: reminderEnabled ? reminderTime : null,
+          completedPriorDays: activePriorDays,
         });
         await rescheduleAllReminders();
         router.replace(`/plans/${plan.id}`);
@@ -136,9 +174,23 @@ export default function NewPlanScreen() {
           }
         }
 
+        const trimmedInitial = flexInitialText.trim();
+        let initialPesewas: number | null = null;
+        if (trimmedInitial.length > 0) {
+          initialPesewas = parseCurrencyToPesewas(trimmedInitial);
+          if (initialPesewas === null) {
+            Alert.alert(
+              'Invalid Starting Amount',
+              'Leave already saved amount blank or enter a valid amount greater than GH₵0.'
+            );
+            return;
+          }
+        }
+
         const plan = await createFlexiblePlan({
           name: trimmedName,
           suggestedAmountPesewas: suggestedPesewas,
+          initialAmountPesewas: initialPesewas,
         });
         router.replace(`/plans/${plan.id}`);
       }
@@ -292,13 +344,26 @@ export default function NewPlanScreen() {
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Cycle Start Date (Day 1)</Text>
                 <Pressable
-                  style={styles.softInputRow}
+                  style={[
+                    styles.softInputRow,
+                    priorInfo.cycleAlreadyElapsed ? styles.inputError : null,
+                  ]}
                   onPress={() => setShowDatePicker(true)}
                 >
                   <Ionicons name="calendar-outline" size={18} color={theme.colors.textSecondary} />
                   <Text style={styles.pickerButtonText}>{formatDisplayDate(startDateStr)}</Text>
                   <Text style={styles.pickerAction}>Change</Text>
                 </Pressable>
+                {priorInfo.cycleAlreadyElapsed ? (
+                  <Text style={styles.errorText}>
+                    That start date is already past a {durationValid ? parsedDuration : 30}-day
+                    cycle. Pick a more recent date.
+                  </Text>
+                ) : (
+                  <Text style={styles.helperText}>
+                    Already started saving? Pick your original Day 1 date.
+                  </Text>
+                )}
                 <PremiumCalendarModal
                   visible={showDatePicker}
                   value={startDateStr}
@@ -306,11 +371,84 @@ export default function NewPlanScreen() {
                   highlightDays={durationValid ? parsedDuration : undefined}
                   onConfirm={(selectedDateStr) => {
                     setStartDateStr(selectedDateStr);
+                    const info = getPriorCycleDays(
+                      selectedDateStr,
+                      durationValid ? parsedDuration : 30,
+                      toDateString()
+                    );
+                    setSelectedPriorDays(info.priorDays);
                     setShowDatePicker(false);
                   }}
                   onClose={() => setShowDatePicker(false)}
                 />
               </View>
+
+              {priorInfo.priorDays.length > 0 && parsedStart !== null && parsedIncrease !== null ? (
+                <View style={styles.priorBox}>
+                  <View style={styles.priorHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.priorTitle}>
+                        Already Started — Prior Saved Days
+                      </Text>
+                      <Text style={styles.priorSub}>
+                        Today is Day {priorInfo.todayDayNumber}. Tap any earlier days you already
+                        saved.
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.priorActionsRow}>
+                    <Pressable
+                      style={styles.priorActionPill}
+                      onPress={() => setSelectedPriorDays(priorInfo.priorDays)}
+                    >
+                      <Text style={styles.priorActionText}>Select All</Text>
+                    </Pressable>
+                    <Pressable
+                      style={styles.priorActionPill}
+                      onPress={() => setSelectedPriorDays([])}
+                    >
+                      <Text style={styles.priorActionText}>Clear</Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={styles.priorGrid}>
+                    {priorInfo.priorDays.map((day) => {
+                      const checked = activePriorDays.includes(day);
+                      const amt = expectedAmount(parsedStart, parsedIncrease, day);
+                      return (
+                        <Pressable
+                          key={day}
+                          style={[styles.priorChip, checked ? styles.priorChipActive : null]}
+                          onPress={() => togglePriorDay(day)}
+                        >
+                          <Text
+                            style={[
+                              styles.priorChipDay,
+                              checked ? styles.priorChipDayActive : null,
+                            ]}
+                          >
+                            D{day} {checked ? '✓' : ''}
+                          </Text>
+                          <Text
+                            style={[
+                              styles.priorChipAmt,
+                              checked ? styles.priorChipAmtActive : null,
+                            ]}
+                          >
+                            {formatCurrency(amt)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+
+                  <Text style={styles.priorTotalText}>
+                    Prior saved: {activePriorDays.length} of {priorInfo.priorDays.length} days ·{' '}
+                    {formatCurrency(priorSavedTotal)}
+                  </Text>
+                </View>
+              ) : null}
 
               <View style={styles.reminderBox}>
                 <View style={styles.reminderRow}>
@@ -352,13 +490,22 @@ export default function NewPlanScreen() {
               </View>
             </>
           ) : (
-            <AmountInput
-              label="Suggested Contribution (Optional)"
-              value={suggestedAmountText}
-              onChangeText={setSuggestedAmountText}
-              placeholder="e.g. 10"
-              helperText="Only a guide — you can still record any amount whenever you want."
-            />
+            <>
+              <AmountInput
+                label="Suggested Contribution (Optional)"
+                value={suggestedAmountText}
+                onChangeText={setSuggestedAmountText}
+                placeholder="e.g. 10"
+                helperText="Only a guide — you can still record any amount whenever you want."
+              />
+              <AmountInput
+                label="Already Saved Before STACKZ (Optional)"
+                value={flexInitialText}
+                onChangeText={setFlexInitialText}
+                placeholder="e.g. 150"
+                helperText="If you already started saving for this plan, enter your current total."
+              />
+            </>
           )}
         </View>
 
@@ -398,7 +545,9 @@ export default function NewPlanScreen() {
           variant="primary"
           size="lg"
           onPress={handleCreate}
-          disabled={submitting}
+          disabled={
+            submitting || (planType === 'increasing' && priorInfo.cycleAlreadyElapsed)
+          }
         />
       </ScrollView>
     </View>
@@ -618,5 +767,86 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: theme.colors.text,
+  },
+  priorBox: {
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: theme.spacing.md,
+  },
+  priorHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  priorTitle: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: theme.colors.forest,
+  },
+  priorSub: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  priorActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 10,
+  },
+  priorActionPill: {
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: theme.radius.full,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  priorActionText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: theme.colors.forest,
+  },
+  priorGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  priorChip: {
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: 11,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minWidth: 62,
+    alignItems: 'center',
+  },
+  priorChipActive: {
+    backgroundColor: theme.colors.forest,
+    borderColor: theme.colors.forest,
+  },
+  priorChipDay: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: theme.colors.textMuted,
+  },
+  priorChipDayActive: {
+    color: theme.colors.lime,
+  },
+  priorChipAmt: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: theme.colors.text,
+  },
+  priorChipAmtActive: {
+    color: '#FFFFFF',
+  },
+  priorTotalText: {
+    marginTop: 10,
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: theme.colors.emerald,
   },
 });

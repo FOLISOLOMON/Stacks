@@ -17,10 +17,18 @@ export interface GoalDetail {
 export async function createGoal(input: {
   name: string;
   targetPesewas: number;
+  initialAmountPesewas?: number | null;
 }): Promise<Goal> {
   const name = input.name.trim();
   if (!name) throw new Error('Goal name is required.');
   if (input.targetPesewas <= 0) throw new Error('Target amount must be greater than GH₵0.');
+  if (
+    input.initialAmountPesewas !== undefined &&
+    input.initialAmountPesewas !== null &&
+    input.initialAmountPesewas <= 0
+  ) {
+    throw new Error('Already saved amount must be greater than GH₵0.');
+  }
 
   const db = await getDb();
   const now = new Date().toISOString();
@@ -42,6 +50,26 @@ export async function createGoal(input: {
       message: `Created goal "${name}" (${formatCurrency(input.targetPesewas)} target)`,
       at: now,
     });
+
+    if (input.initialAmountPesewas && input.initialAmountPesewas > 0) {
+      await db.runAsync(
+        `INSERT INTO contributions (
+          id, owner_type, owner_id, cycle_id, day_number, kind, amount_pesewas,
+          reversed_of, reversed, note, recorded_at, created_at, updated_at, deleted
+        ) VALUES (?, 'goal', ?, NULL, NULL, 'goal', ?, NULL, 0, 'Saved before STACKZ', ?, ?, ?, 0)`,
+        [generateId(), id, input.initialAmountPesewas, now, now, now]
+      );
+
+      await insertActivity(db, {
+        type: 'contribution_recorded',
+        refType: 'goal',
+        refId: id,
+        refName: name,
+        amountPesewas: input.initialAmountPesewas,
+        message: `Recorded ${formatCurrency(input.initialAmountPesewas)} starting savings for goal "${name}"`,
+        at: now,
+      });
+    }
   });
 
   const created = await db.getFirstAsync<Goal>(`SELECT * FROM goals WHERE id = ?`, [id]);

@@ -1,8 +1,10 @@
 import type * as SQLite from 'expo-sqlite';
 import {
+  addDays,
   computeIncreasingPlanTotals,
   computeResumeState,
   currentDay,
+  daysBetween,
   expectedAmount,
   formatCurrency,
   getCycleDaysState,
@@ -122,6 +124,7 @@ export async function createIncreasingPlan(input: {
   startDate: string;
   reminderEnabled: boolean;
   reminderTime: string | null;
+  completedPriorDays?: number[];
   today?: string;
 }): Promise<{ plan: Plan; cycle: Cycle }> {
   const name = input.name.trim();
@@ -141,6 +144,22 @@ export async function createIncreasingPlan(input: {
   }
 
   const today = input.today ?? toDateString();
+  const elapsed = daysBetween(input.startDate, today);
+  if (elapsed >= input.durationDays) {
+    throw new Error(
+      `That start date is already past a ${input.durationDays}-day cycle. Choose a more recent start date.`
+    );
+  }
+
+  const maxPriorDay = Math.max(0, Math.min(input.durationDays, elapsed));
+  const validPriorDays = Array.from(
+    new Set(
+      (input.completedPriorDays ?? []).filter(
+        (d) => Number.isInteger(d) && d >= 1 && d <= maxPriorDay
+      )
+    )
+  ).sort((a, b) => a - b);
+
   const db = await getDb();
   const now = new Date().toISOString();
   const planId = generateId();
@@ -194,6 +213,34 @@ export async function createIncreasingPlan(input: {
       message: `Created Increasing plan "${name}" (${input.durationDays}-day cycle, starting at ${formatCurrency(input.startAmountPesewas)})`,
       at: now,
     });
+
+    if (validPriorDays.length > 0) {
+      let priorTotal = 0;
+      for (const day of validPriorDays) {
+        const amt = expectedAmount(input.startAmountPesewas, input.dailyIncreasePesewas, day);
+        priorTotal += amt;
+        const recordedAt = `${addDays(input.startDate, day - 1)}T12:00:00.000Z`;
+        await db.runAsync(
+          `INSERT INTO contributions (
+            id, owner_type, owner_id, cycle_id, day_number, kind, amount_pesewas,
+            reversed_of, reversed, note, recorded_at, created_at, updated_at, deleted
+          ) VALUES (?, 'plan', ?, ?, ?, 'scheduled', ?, NULL, 0, 'Saved before STACKZ', ?, ?, ?, 0)`,
+          [generateId(), planId, cycleId, day, amt, recordedAt, now, now]
+        );
+      }
+
+      await insertActivity(db, {
+        type: 'contribution_recorded',
+        refType: 'plan',
+        refId: planId,
+        refName: name,
+        amountPesewas: priorTotal,
+        message: `Imported ${validPriorDays.length} prior saved ${
+          validPriorDays.length === 1 ? 'day' : 'days'
+        } (${formatCurrency(priorTotal)}) for "${name}"`,
+        at: now,
+      });
+    }
   });
 
   const plan = await db.getFirstAsync<Plan>(`SELECT * FROM plans WHERE id = ?`, [planId]);
@@ -205,11 +252,19 @@ export async function createIncreasingPlan(input: {
 export async function createFlexiblePlan(input: {
   name: string;
   suggestedAmountPesewas: number | null;
+  initialAmountPesewas?: number | null;
 }): Promise<Plan> {
   const name = input.name.trim();
   if (!name) throw new Error('Plan name is required.');
   if (input.suggestedAmountPesewas !== null && input.suggestedAmountPesewas <= 0) {
     throw new Error('Suggested amount must be greater than GH₵0.');
+  }
+  if (
+    input.initialAmountPesewas !== undefined &&
+    input.initialAmountPesewas !== null &&
+    input.initialAmountPesewas <= 0
+  ) {
+    throw new Error('Already saved amount must be greater than GH₵0.');
   }
 
   const db = await getDb();
@@ -234,6 +289,26 @@ export async function createFlexiblePlan(input: {
       message: `Created Flexible plan "${name}"`,
       at: now,
     });
+
+    if (input.initialAmountPesewas && input.initialAmountPesewas > 0) {
+      await db.runAsync(
+        `INSERT INTO contributions (
+          id, owner_type, owner_id, cycle_id, day_number, kind, amount_pesewas,
+          reversed_of, reversed, note, recorded_at, created_at, updated_at, deleted
+        ) VALUES (?, 'plan', ?, NULL, NULL, 'flexible', ?, NULL, 0, 'Saved before STACKZ', ?, ?, ?, 0)`,
+        [generateId(), planId, input.initialAmountPesewas, now, now, now]
+      );
+
+      await insertActivity(db, {
+        type: 'contribution_recorded',
+        refType: 'plan',
+        refId: planId,
+        refName: name,
+        amountPesewas: input.initialAmountPesewas,
+        message: `Recorded ${formatCurrency(input.initialAmountPesewas)} starting savings for "${name}"`,
+        at: now,
+      });
+    }
   });
 
   const plan = await db.getFirstAsync<Plan>(`SELECT * FROM plans WHERE id = ?`, [planId]);

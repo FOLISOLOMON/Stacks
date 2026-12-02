@@ -262,3 +262,44 @@ export function computeIncreasingPlanTotals(
     lifetimeTotalPesewas: lifetimeScheduledPesewas + lifetimeExcessPesewas,
   };
 }
+
+export interface PriorCycleDaysInfo {
+  priorDays: number[];
+  todayDayNumber: number | null;
+  cycleAlreadyElapsed: boolean;
+}
+
+/**
+ * Determine which cycle days occurred prior to `today` when a user picks a past
+ * start date during Increasing plan creation.
+ */
+export function getPriorCycleDays(
+  startDate: string,
+  durationDays: number,
+  today: string
+): PriorCycleDaysInfo {
+  const elapsed = daysBetween(startDate, today);
+  if (elapsed <= 0) {
+    return {
+      priorDays: [],
+      todayDayNumber: elapsed === 0 ? 1 : null,
+      cycleAlreadyElapsed: false,
+    };
+  }
+  if (elapsed >= durationDays) {
+    return {
+      priorDays: [],
+      todayDayNumber: elapsed + 1,
+      cycleAlreadyElapsed: true,
+    };
+  }
+  const priorDays: number[] = [];
+  for (let d = 1; d <= elapsed; d++) {
+    priorDays.push(d);
+  }
+  return {
+    priorDays,
+    todayDayNumber: elapsed + 1,
+    cycleAlreadyElapsed: false,
+  };
+}

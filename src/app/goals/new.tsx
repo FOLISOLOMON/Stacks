@@ -20,6 +20,7 @@ export default function NewGoalScreen() {
   const router = useRouter();
   const [name, setName] = useState('');
   const [targetText, setTargetText] = useState('');
+  const [initialText, setInitialText] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   async function handleCreate() {
@@ -35,9 +36,26 @@ export default function NewGoalScreen() {
       return;
     }
 
+    const trimmedInitial = initialText.trim();
+    let initialPesewas: number | null = null;
+    if (trimmedInitial.length > 0) {
+      initialPesewas = parseCurrencyToPesewas(trimmedInitial);
+      if (initialPesewas === null) {
+        Alert.alert(
+          'Invalid Starting Amount',
+          'Leave already saved amount blank or enter a valid amount greater than GH₵0.'
+        );
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
-      const goal = await createGoal({ name: trimmed, targetPesewas });
+      const goal = await createGoal({
+        name: trimmed,
+        targetPesewas,
+        initialAmountPesewas: initialPesewas,
+      });
       router.replace(`/goals/${goal.id}`);
     } catch (err) {
       Alert.alert('Could Not Create Goal', err instanceof Error ? err.message : 'Please try again.');
@@ -84,6 +102,14 @@ export default function NewGoalScreen() {
             onChangeText={setTargetText}
             placeholder="8000"
             helperText="Record contributions manually whenever you set money aside for this goal."
+          />
+
+          <AmountInput
+            label="Already Saved Before STACKZ (Optional)"
+            value={initialText}
+            onChangeText={setInitialText}
+            placeholder="e.g. 1500"
+            helperText="If you have already saved towards this goal, enter it to start with accurate progress."
           />
         </View>
 

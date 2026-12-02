@@ -19,7 +19,11 @@ import { FooterNote } from '../components/FooterNote';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { getProfile, listGoals, listPlanSummaries, updateProfile } from '../db';
 import type { UserProfile } from '../domain';
-import { ensureNotificationPermission, rescheduleAllReminders } from '../notifications';
+import {
+  ensureNotificationPermission,
+  rescheduleAllReminders,
+  sendTestReminderNotification,
+} from '../notifications';
 import { theme } from '../theme';
 
 export default function ProfileScreen() {
@@ -94,6 +98,23 @@ export default function ProfileScreen() {
       Alert.alert(
         'Notifications Not Enabled',
         'Enable notifications in your device settings to receive daily savings reminders.'
+      );
+    }
+  }
+
+  async function handleTestReminder() {
+    const scheduled = await sendTestReminderNotification();
+    const granted = await ensureNotificationPermission();
+    setRemindersGranted(granted);
+    if (scheduled) {
+      Alert.alert(
+        'Test Reminder Scheduled',
+        'A sample STACKZ reminder notification will arrive in 5 seconds.'
+      );
+    } else {
+      Alert.alert(
+        'Could Not Send Notification',
+        'Make sure notification permissions are enabled for Expo Go / STACKZ in your device settings.'
       );
     }
   }
@@ -224,6 +245,24 @@ export default function ProfileScreen() {
               <Text style={styles.refreshBtnText}>Refresh</Text>
             </Pressable>
           </View>
+
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
+            onPress={handleTestReminder}
+          >
+            <View style={styles.rowLeft}>
+              <View style={[styles.iconCircle, { backgroundColor: theme.colors.limeSoft }]}>
+                <Ionicons name="paper-plane-outline" size={18} color={theme.colors.forest} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowTitle}>Send Test Reminder (5s)</Text>
+                <Text style={styles.rowSub}>
+                  Verify that reminder alerts work on this device
+                </Text>
+              </View>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
 
           <View style={[styles.row, styles.rowLast]}>
             <View style={styles.rowLeft}>

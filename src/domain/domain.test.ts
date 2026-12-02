@@ -5,6 +5,7 @@ import {
   currentDay,
   expectedAmount,
   getCycleDaysState,
+  getPriorCycleDays,
   splitContribution,
 } from './increasing';
 import { formatCurrency, parseCurrencyToPesewas } from './money';
@@ -307,5 +308,35 @@ describe('Goals progress calculation', () => {
       percent: 112,
       achieved: true,
     });
+  });
+});
+
+describe('Prior cycle days for already-started savers', () => {
+  it('returns prior days 1..7 and today as Day 8 when started 7 days ago on a 30-day cycle', () => {
+    const info = getPriorCycleDays('2026-11-25', 30, '2026-12-02');
+    expect(info).toEqual({
+      priorDays: [1, 2, 3, 4, 5, 6, 7],
+      todayDayNumber: 8,
+      cycleAlreadyElapsed: false,
+    });
+  });
+
+  it('returns empty priorDays when starting today or in the future', () => {
+    expect(getPriorCycleDays('2026-12-02', 30, '2026-12-02')).toEqual({
+      priorDays: [],
+      todayDayNumber: 1,
+      cycleAlreadyElapsed: false,
+    });
+    expect(getPriorCycleDays('2026-12-10', 30, '2026-12-02')).toEqual({
+      priorDays: [],
+      todayDayNumber: null,
+      cycleAlreadyElapsed: false,
+    });
+  });
+
+  it('flags cycleAlreadyElapsed when start date is >= durationDays in the past', () => {
+    const info = getPriorCycleDays('2026-11-01', 14, '2026-12-02');
+    expect(info.cycleAlreadyElapsed).toBe(true);
+    expect(info.priorDays).toEqual([]);
   });
 });
