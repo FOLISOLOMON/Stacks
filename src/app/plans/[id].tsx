@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
+import { CycleCalendarCard } from '../../components/CycleCalendarCard';
 import { FooterNote } from '../../components/FooterNote';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { PremiumTimeModal } from '../../components/PremiumTimeModal';
@@ -661,98 +662,14 @@ export default function PlanDetailScreen() {
             </View>
           </View>
 
-          {/* Day Grid Card */}
+          {/* 7-Column Circular Cycle Calendar */}
           {latestCycle ? (
-            <View style={[styles.card, theme.shadows.card]}>
-              <View style={styles.cardHeaderRow}>
-                <Text style={styles.cardTitle}>
-                  Cycle {latestCycle.cycle_number} Schedule
-                </Text>
-                <Text style={styles.cardPctBadge}>{completedPct}%</Text>
-              </View>
-
-              <View style={styles.cycleProgressTrack}>
-                <View style={[styles.cycleProgressFill, { width: `${completedPct}%` }]} />
-              </View>
-
-              <View style={styles.legendRow}>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: theme.colors.lime }]} />
-                  <Text style={styles.legendLabel}>Done</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: theme.colors.forest }]} />
-                  <Text style={styles.legendLabel}>Today</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: theme.colors.surfaceMuted }]} />
-                  <Text style={styles.legendLabel}>Missed</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View
-                    style={[
-                      styles.legendDot,
-                      {
-                        backgroundColor: theme.colors.surface,
-                        borderWidth: 1,
-                        borderColor: theme.colors.border,
-                      },
-                    ]}
-                  />
-                  <Text style={styles.legendLabel}>Upcoming</Text>
-                </View>
-              </View>
-
-              <View style={styles.dayGrid}>
-                {daysState.map((d) => {
-                  const isDone = d.status === 'completed';
-                  const isMissed = d.status === 'missed';
-                  const isToday = d.status === 'today_pending';
-                  return (
-                    <View
-                      key={d.dayNumber}
-                      style={[
-                        styles.dayCell,
-                        isDone
-                          ? styles.dayCellDone
-                          : isToday
-                          ? styles.dayCellToday
-                          : isMissed
-                          ? styles.dayCellMissed
-                          : styles.dayCellUpcoming,
-                      ]}
-                    >
-                      <View style={styles.dayCellTop}>
-                        <Text
-                          style={[
-                            styles.dayCellNum,
-                            isDone ? { color: theme.colors.forest } : null,
-                            isToday ? { color: theme.colors.lime } : null,
-                          ]}
-                        >
-                          D{d.dayNumber}
-                        </Text>
-                        {isDone ? (
-                          <Ionicons name="checkmark-circle" size={12} color={theme.colors.success} />
-                        ) : null}
-                      </View>
-                      <Text
-                        style={[
-                          styles.dayCellAmount,
-                          isToday ? { color: '#FFFFFF' } : null,
-                          isMissed ? { color: theme.colors.missedText } : null,
-                        ]}
-                      >
-                        {formatCurrency(d.expectedPesewas)}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-              <Text style={styles.gridLegend}>
-                Missed days stay missed without debt or shifting future targets.
-              </Text>
-            </View>
+            <CycleCalendarCard
+              cycle={latestCycle}
+              daysState={daysState}
+              currentDayNumber={currentDayNumber}
+              completedPct={completedPct}
+            />
           ) : null}
 
           {/* Actions Card */}
@@ -1418,112 +1335,11 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     marginBottom: theme.spacing.md,
   },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
   cardTitle: {
     fontSize: 16,
     fontWeight: '800',
     color: theme.colors.text,
     marginBottom: 8,
-  },
-  cardPctBadge: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: theme.colors.forest,
-    backgroundColor: theme.colors.limeSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: theme.radius.full,
-    overflow: 'hidden',
-  },
-  cycleProgressTrack: {
-    height: 8,
-    backgroundColor: theme.colors.surfaceMuted,
-    borderRadius: theme.radius.full,
-    overflow: 'hidden',
-    marginBottom: 14,
-  },
-  cycleProgressFill: {
-    height: '100%',
-    backgroundColor: theme.colors.lime,
-    borderRadius: theme.radius.full,
-  },
-  legendRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    marginBottom: 12,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  legendDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-  },
-  legendLabel: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: theme.colors.textSecondary,
-  },
-  dayGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  dayCell: {
-    width: '18%',
-    minWidth: 56,
-    borderRadius: 12,
-    paddingVertical: 9,
-    paddingHorizontal: 6,
-    alignItems: 'center',
-    borderWidth: 1.5,
-  },
-  dayCellTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    marginBottom: 2,
-  },
-  dayCellDone: {
-    backgroundColor: theme.colors.limeSoft,
-    borderColor: theme.colors.lime,
-  },
-  dayCellToday: {
-    backgroundColor: theme.colors.forest,
-    borderColor: theme.colors.forest,
-  },
-  dayCellMissed: {
-    backgroundColor: theme.colors.surfaceMuted,
-    borderColor: 'transparent',
-  },
-  dayCellUpcoming: {
-    backgroundColor: theme.colors.surface,
-    borderColor: theme.colors.border,
-  },
-  dayCellNum: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: theme.colors.textSecondary,
-    marginBottom: 2,
-  },
-  dayCellAmount: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: theme.colors.text,
-  },
-  gridLegend: {
-    marginTop: 14,
-    fontSize: 12,
-    color: theme.colors.textMuted,
   },
   actionsCard: {
     backgroundColor: theme.colors.surface,
