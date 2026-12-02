@@ -1,4 +1,4 @@
-export const CURRENT_DB_VERSION = 1;
+export const CURRENT_DB_VERSION = 2;
 
 export const MIGRATION_V1_SQL = `
 CREATE TABLE IF NOT EXISTS plans (
@@ -85,4 +85,13 @@ CREATE TABLE IF NOT EXISTS activity (
 );
 
 CREATE INDEX IF NOT EXISTS idx_activity_at ON activity(at DESC);
+`;
+
+export const MIGRATION_V2_SQL = `
+CREATE TABLE IF NOT EXISTS user_profile (
+  id TEXT PRIMARY KEY NOT NULL,
+  display_name TEXT NOT NULL,
+  initials TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 `;

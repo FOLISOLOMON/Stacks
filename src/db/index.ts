@@ -4,3 +4,4 @@ export * from './repos/activityRepo';
 export * from './repos/plansRepo';
 export * from './repos/contributionsRepo';
 export * from './repos/goalsRepo';
+export * from './repos/profileRepo';

@@ -74,6 +74,7 @@ export type ActivityType =
   | 'plan_paused'
   | 'plan_resumed'
   | 'plan_archived'
+  | 'plan_restored'
   | 'cycle_started'
   | 'cycle_completed'
   | 'contribution_recorded'
@@ -81,7 +82,15 @@ export type ActivityType =
   | 'contribution_reversed'
   | 'goal_created'
   | 'goal_updated'
-  | 'goal_archived';
+  | 'goal_archived'
+  | 'goal_restored';
+
+export interface UserProfile {
+  id: string;
+  display_name: string;
+  initials: string;
+  updated_at: string;
+}
 
 export interface ActivityRecord {
   id: string;

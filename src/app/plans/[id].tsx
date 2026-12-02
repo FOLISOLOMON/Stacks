@@ -26,6 +26,7 @@ import {
   recordFlexibleContribution,
   recordIncreasingWithAmount,
   recordToday,
+  restorePlan,
   resumeIncreasingPlan,
   reverseContribution,
   startNextCycle,
@@ -310,6 +311,33 @@ export default function PlanDetailScreen() {
               router.back();
             } catch (err) {
               Alert.alert('Error', err instanceof Error ? err.message : 'Could not archive plan.');
+            } finally {
+              setBusy(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  function handleRestore(planId: string, planName: string, type: 'increasing' | 'flexible') {
+    Alert.alert(
+      'Restore Plan',
+      type === 'increasing'
+        ? `Restore "${planName}"? It will return to active plans in a paused state so you can choose when to start the next cycle.`
+        : `Restore "${planName}" to your active plans?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          onPress: async () => {
+            setBusy(true);
+            try {
+              await restorePlan(planId);
+              await rescheduleAllReminders();
+              await load();
+            } catch (err) {
+              Alert.alert('Error', err instanceof Error ? err.message : 'Could not restore plan.');
             } finally {
               setBusy(false);
             }
@@ -780,7 +808,25 @@ export default function PlanDetailScreen() {
                   <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
                 </Pressable>
               </>
-            ) : null}
+            ) : (
+              <Pressable
+                style={[styles.actionRow, styles.actionRowLast]}
+                onPress={() => handleRestore(plan.id, plan.name, 'increasing')}
+                disabled={busy}
+              >
+                <View style={styles.actionLeft}>
+                  <View
+                    style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
+                  >
+                    <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
+                  </View>
+                  <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
+                    Restore Plan
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            )}
           </View>
 
           <FooterNote />
@@ -1006,7 +1052,27 @@ export default function PlanDetailScreen() {
               <Text style={styles.forestBtnText}>Record Savings</Text>
             </Pressable>
           </View>
-        ) : null}
+        ) : (
+          <View style={[styles.actionsCard, theme.shadows.card]}>
+            <Pressable
+              style={[styles.actionRow, styles.actionRowLast]}
+              onPress={() => handleRestore(flex.plan.id, flex.plan.name, 'flexible')}
+              disabled={busy}
+            >
+              <View style={styles.actionLeft}>
+                <View
+                  style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
+                >
+                  <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
+                  Restore Plan
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          </View>
+        )}
 
         <View style={[styles.card, theme.shadows.card]}>
           <Text style={styles.cardTitle}>Contribution History</Text>
@@ -1086,7 +1152,27 @@ export default function PlanDetailScreen() {
               <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
             </Pressable>
           </View>
-        ) : null}
+        ) : (
+          <View style={[styles.actionsCard, theme.shadows.card]}>
+            <Pressable
+              style={[styles.actionRow, styles.actionRowLast]}
+              onPress={() => handleRestore(flex.plan.id, flex.plan.name, 'flexible')}
+              disabled={busy}
+            >
+              <View style={styles.actionLeft}>
+                <View
+                  style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
+                >
+                  <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
+                  Restore Plan
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          </View>
+        )}
 
         <FooterNote />
       </ScrollView>

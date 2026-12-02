@@ -15,13 +15,20 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FooterNote } from '../../components/FooterNote';
 import {
+  getProfile,
   listGoals,
   listPlanSummaries,
   listRecentActivity,
   type GoalWithProgress,
   type PlanSummary,
 } from '../../db';
-import { formatCurrency, formatDisplayDate, toDateString, type ActivityRecord } from '../../domain';
+import {
+  formatCurrency,
+  formatDisplayDate,
+  toDateString,
+  type ActivityRecord,
+  type UserProfile,
+} from '../../domain';
 import { theme } from '../../theme';
 
 function getActivityMeta(item: ActivityRecord): {
@@ -82,19 +89,25 @@ export default function DashboardScreen() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [plans, setPlans] = useState<PlanSummary[]>([]);
   const [goals, setGoals] = useState<GoalWithProgress[]>([]);
   const [activity, setActivity] = useState<ActivityRecord[]>([]);
+
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [remindersModalOpen, setRemindersModalOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [planData, goalData, activityData] = await Promise.all([
+      const [profData, planData, goalData, activityData] = await Promise.all([
+        getProfile(),
         listPlanSummaries(false),
         listGoals('active'),
         listRecentActivity(20),
       ]);
+      setProfile(profData);
       setPlans(planData);
       setGoals(goalData);
       setActivity(activityData);
@@ -146,17 +159,11 @@ export default function DashboardScreen() {
 
   const query = searchQuery.trim().toLowerCase();
   const filteredPlans = useMemo(
-    () =>
-      query
-        ? plans.filter((p) => p.plan.name.toLowerCase().includes(query))
-        : [],
+    () => (query ? plans.filter((p) => p.plan.name.toLowerCase().includes(query)) : []),
     [plans, query]
   );
   const filteredGoals = useMemo(
-    () =>
-      query
-        ? goals.filter((g) => g.goal.name.toLowerCase().includes(query))
-        : [],
+    () => (query ? goals.filter((g) => g.goal.name.toLowerCase().includes(query)) : []),
     [goals, query]
   );
   const visibleActivity = useMemo(() => {
@@ -172,12 +179,21 @@ export default function DashboardScreen() {
 
   const todayFormatted = formatDisplayDate(toDateString());
 
+  function handleToggleSearch() {
+    if (searchOpen) {
+      setSearchOpen(false);
+      setSearchQuery('');
+    } else {
+      setSearchOpen(true);
+    }
+  }
+
   return (
     <View style={styles.screen}>
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: Math.max(insets.top, 16) + 10 },
+          { paddingTop: Math.max(insets.top, 14) + 8 },
         ]}
         refreshControl={
           <RefreshControl
@@ -190,49 +206,70 @@ export default function DashboardScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Greeting Header */}
+        {/* Minimal Fintech Top Header (matches reference) */}
         <View style={styles.topHeader}>
-          <View style={styles.greetingCol}>
-            <Text style={styles.helloSmall}>Hello,</Text>
-            <Text style={styles.helloLarge}>STACKZ Saver</Text>
-            <Text style={styles.subGreeting}>
-              Manage your savings routines with care.
-            </Text>
-          </View>
-          <View style={styles.headerActions}>
+          <Pressable
+            style={({ pressed }) => [styles.profileTrigger, pressed ? styles.pressed : null]}
+            onPress={() => router.push('/profile')}
+          >
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>SZ</Text>
-              <View style={styles.avatarDot} />
+              <Text style={styles.avatarText}>{profile?.initials ?? 'SZ'}</Text>
             </View>
+            <View style={styles.greetingCol}>
+              <Text style={styles.greetingsLabel}>Greetings</Text>
+              <Text style={styles.profileName} numberOfLines={1}>
+                {profile?.display_name ?? 'STACKZ Saver'}
+              </Text>
+            </View>
+          </Pressable>
+
+          <View style={styles.headerIconsRow}>
             <Pressable
               style={({ pressed }) => [
-                styles.menuCircleBtn,
+                styles.circleIconBtn,
+                searchOpen ? styles.circleIconBtnActive : null,
                 pressed ? styles.pressed : null,
               ]}
-              onPress={() => setQuickMenuOpen(true)}
+              onPress={handleToggleSearch}
+              hitSlop={6}
             >
-              <Ionicons name="add" size={22} color={theme.colors.forest} />
+              <Ionicons
+                name={searchOpen ? 'close' : 'search-outline'}
+                size={20}
+                color={searchOpen ? theme.colors.lime : theme.colors.forest}
+              />
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.circleIconBtn, pressed ? styles.pressed : null]}
+              onPress={() => setRemindersModalOpen(true)}
+              hitSlop={6}
+            >
+              <Ionicons name="notifications-outline" size={20} color={theme.colors.forest} />
+              {pendingTodayPlans.length > 0 ? <View style={styles.notifDot} /> : null}
             </Pressable>
           </View>
         </View>
 
-        {/* Pill Search Bar */}
-        <View style={[styles.searchBar, theme.shadows.card]}>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search plans, goals, activity..."
-            placeholderTextColor={theme.colors.textMuted}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 ? (
-            <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={19} color={theme.colors.textMuted} />
-            </Pressable>
-          ) : (
-            <Ionicons name="search-outline" size={20} color={theme.colors.textSecondary} />
-          )}
-        </View>
+        {/* Collapsible Pill Search Bar */}
+        {searchOpen ? (
+          <View style={[styles.searchBar, theme.shadows.card]}>
+            <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search plans, goals, activity..."
+              placeholderTextColor={theme.colors.textMuted}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoFocus
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
         {query.length > 0 ? (
           <View style={styles.searchResultsSection}>
@@ -302,7 +339,7 @@ export default function DashboardScreen() {
               {loading ? (
                 <ActivityIndicator
                   color={theme.colors.lime}
-                  style={{ marginVertical: theme.spacing.lg, alignSelf: 'flex-start' }}
+                  style={{ marginVertical: theme.spacing.md, alignSelf: 'flex-start' }}
                 />
               ) : pendingTodayPlans.length > 0 ? (
                 <>
@@ -335,7 +372,7 @@ export default function DashboardScreen() {
                           <Text style={styles.heroQuickAmountText}>
                             {formatCurrency(item.todayExpectedPesewas ?? 0)}
                           </Text>
-                          <Ionicons name="chevron-forward" size={14} color={theme.colors.forest} />
+                          <Ionicons name="chevron-forward" size={13} color={theme.colors.forest} />
                         </View>
                       </Pressable>
                     ))}
@@ -353,13 +390,26 @@ export default function DashboardScreen() {
                 </Text>
               )}
 
-              <Pressable
-                style={styles.heroFooterLink}
-                onPress={() => router.push('/plans')}
-              >
-                <Text style={styles.heroFooterText}>View Savings Plans</Text>
-                <Ionicons name="chevron-forward" size={15} color="rgba(255,255,255,0.75)" />
-              </Pressable>
+              <View style={styles.heroFooterRow}>
+                <Pressable
+                  style={styles.heroFooterLink}
+                  onPress={() => router.push('/plans')}
+                >
+                  <Text style={styles.heroFooterText}>View Plans</Text>
+                  <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.78)" />
+                </Pressable>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.heroNewPill,
+                    pressed ? { opacity: 0.85 } : null,
+                  ]}
+                  onPress={() => setQuickMenuOpen(true)}
+                >
+                  <Ionicons name="add" size={15} color={theme.colors.forest} />
+                  <Text style={styles.heroNewPillText}>New</Text>
+                </Pressable>
+              </View>
             </View>
 
             {/* Side-by-Side Bento KPI Cards (Independent counts, NO combined balance) */}
@@ -376,13 +426,13 @@ export default function DashboardScreen() {
                   <Text style={styles.bentoLabel}>Active Plans</Text>
                   <Ionicons
                     name="ellipsis-horizontal"
-                    size={18}
+                    size={16}
                     color={theme.colors.textMuted}
                   />
                 </View>
                 <Text style={styles.bentoValue}>{plans.length}</Text>
                 <View style={styles.bentoTrendRow}>
-                  <Ionicons name="trending-up" size={14} color={theme.colors.success} />
+                  <Ionicons name="trending-up" size={13} color={theme.colors.success} />
                   <Text style={styles.bentoTrendText} numberOfLines={1}>
                     {increasingPlans.length} Inc · {flexiblePlans.length} Flex
                   </Text>
@@ -401,13 +451,13 @@ export default function DashboardScreen() {
                   <Text style={styles.bentoLabel}>Active Goals</Text>
                   <Ionicons
                     name="ellipsis-horizontal"
-                    size={18}
+                    size={16}
                     color={theme.colors.textMuted}
                   />
                 </View>
                 <Text style={styles.bentoValue}>{goals.length}</Text>
                 <View style={styles.bentoTrendRow}>
-                  <Ionicons name="flag" size={13} color={theme.colors.emerald} />
+                  <Ionicons name="flag" size={12} color={theme.colors.emerald} />
                   <Text style={styles.bentoTrendText} numberOfLines={1}>
                     {achievedGoalsCount} achieved · {goals.length - achievedGoalsCount} active
                   </Text>
@@ -426,18 +476,19 @@ export default function DashboardScreen() {
             hitSlop={8}
           >
             <Text style={styles.seeAllText}>See all</Text>
-            <Ionicons name="chevron-forward" size={15} color={theme.colors.emerald} />
+            <Ionicons name="chevron-forward" size={14} color={theme.colors.emerald} />
           </Pressable>
         </View>
 
         {loading ? null : visibleActivity.length === 0 ? (
           <View style={[styles.emptyCard, theme.shadows.card]}>
             <View style={styles.emptyIconCircle}>
-              <Ionicons name="receipt-outline" size={24} color={theme.colors.emerald} />
+              <Ionicons name="receipt-outline" size={22} color={theme.colors.emerald} />
             </View>
             <Text style={styles.emptyCardTitle}>No savings recorded yet</Text>
             <Text style={styles.emptyCardText}>
-              Tap + above to create your first Increasing or Flexible savings plan, or set a Goal.
+              Tap + New above to create your first Increasing or Flexible savings plan, or set a
+              Goal.
             </Text>
           </View>
         ) : (
@@ -462,7 +513,7 @@ export default function DashboardScreen() {
                   }}
                 >
                   <View style={[styles.txIconCircle, { backgroundColor: meta.iconBg }]}>
-                    <Ionicons name={meta.icon} size={20} color={meta.iconColor} />
+                    <Ionicons name={meta.icon} size={18} color={meta.iconColor} />
                   </View>
                   <View style={styles.txBody}>
                     <Text style={styles.txTitle} numberOfLines={1}>
@@ -492,6 +543,68 @@ export default function DashboardScreen() {
 
         <FooterNote />
       </ScrollView>
+
+      {/* Today's Reminders Modal */}
+      <Modal
+        visible={remindersModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRemindersModalOpen(false)}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => setRemindersModalOpen(false)}
+        >
+          <View style={styles.quickSheet}>
+            <Text style={styles.quickSheetTitle}>Today&apos;s Reminders</Text>
+            <Text style={styles.quickSheetSub}>
+              {pendingTodayPlans.length > 0
+                ? 'Daily Increasing targets not yet recorded today.'
+                : 'You are all caught up for today!'}
+            </Text>
+
+            {pendingTodayPlans.length === 0 ? (
+              <View style={styles.allCaughtUpBox}>
+                <Ionicons name="checkmark-circle" size={26} color={theme.colors.success} />
+                <Text style={styles.allCaughtUpText}>No pending daily targets right now.</Text>
+              </View>
+            ) : (
+              pendingTodayPlans.map((item) => (
+                <Pressable
+                  key={item.plan.id}
+                  style={styles.quickOption}
+                  onPress={() => {
+                    setRemindersModalOpen(false);
+                    router.push(`/plans/${item.plan.id}`);
+                  }}
+                >
+                  <View style={[styles.quickOptionIcon, { backgroundColor: theme.colors.limeSoft }]}>
+                    <Ionicons name="trending-up" size={18} color={theme.colors.forest} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.quickOptionTitle}>{item.plan.name}</Text>
+                    <Text style={styles.quickOptionDesc}>
+                      Day {item.currentDayNumber} ·{' '}
+                      {formatCurrency(item.todayExpectedPesewas ?? 0)}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+                </Pressable>
+              ))
+            )}
+
+            <Pressable
+              style={styles.manageRemindersBtn}
+              onPress={() => {
+                setRemindersModalOpen(false);
+                router.push('/profile');
+              }}
+            >
+              <Text style={styles.manageRemindersText}>Manage reminders in Profile ›</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
 
       {/* Quick Create Modal */}
       <Modal
@@ -566,75 +679,76 @@ const styles = StyleSheet.create({
   topHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: theme.spacing.lg,
+    alignItems: 'center',
+    marginBottom: theme.spacing.md,
+    gap: 10,
+  },
+  profileTrigger: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: theme.colors.forest,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarText: {
+    color: theme.colors.lime,
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.4,
   },
   greetingCol: {
     flex: 1,
-    marginRight: 12,
   },
-  helloSmall: {
-    fontSize: 22,
-    fontWeight: '600',
-    color: theme.colors.text,
-    lineHeight: 26,
+  greetingsLabel: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: theme.colors.textMuted,
+    lineHeight: 15,
   },
-  helloLarge: {
-    fontSize: 28,
-    fontWeight: '800',
-    color: theme.colors.text,
-    letterSpacing: -0.6,
-    lineHeight: 33,
+  profileName: {
+    fontSize: 16.5,
+    fontWeight: '700',
+    color: theme.colors.forest,
+    letterSpacing: -0.2,
+    lineHeight: 21,
   },
-  subGreeting: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    marginTop: 4,
-  },
-  headerActions: {
+  headerIconsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 4,
   },
-  avatar: {
+  circleIconBtn: {
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: theme.colors.forest,
+    backgroundColor: '#EEF2EF',
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
   },
-  avatarText: {
-    color: theme.colors.lime,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: 0.5,
+  circleIconBtnActive: {
+    backgroundColor: theme.colors.forest,
   },
-  avatarDot: {
+  notifDot: {
     position: 'absolute',
-    right: 1,
-    bottom: 1,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: theme.colors.lime,
-    borderWidth: 2,
-    borderColor: theme.colors.bg,
-  },
-  menuCircleBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
+    top: 10,
+    right: 11,
+    width: 7.5,
+    height: 7.5,
+    borderRadius: 4,
+    backgroundColor: '#EF4444',
+    borderWidth: 1.5,
+    borderColor: '#EEF2EF',
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.8,
   },
   searchBar: {
     flexDirection: 'row',
@@ -643,15 +757,15 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.full,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    paddingHorizontal: 18,
-    height: 48,
-    marginBottom: theme.spacing.lg,
+    paddingHorizontal: 14,
+    height: 44,
+    marginBottom: theme.spacing.md,
+    gap: 8,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 13.5,
     color: theme.colors.text,
-    marginRight: 8,
   },
   searchResultsSection: {
     marginBottom: theme.spacing.lg,
@@ -661,22 +775,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: theme.colors.surface,
     borderRadius: theme.radius.md,
-    padding: 14,
+    padding: 13,
     borderWidth: 1,
     borderColor: theme.colors.border,
     marginBottom: 8,
     gap: 12,
   },
   searchIconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: theme.colors.surfaceMuted,
     justifyContent: 'center',
     alignItems: 'center',
   },
   searchRowTitle: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: theme.colors.text,
   },
@@ -687,50 +801,50 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: theme.colors.forest,
-    borderRadius: 24,
-    padding: 20,
+    borderRadius: 22,
+    padding: 18,
     marginBottom: theme.spacing.md,
   },
   heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   heroBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 6,
   },
   heroLiveDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
     backgroundColor: theme.colors.lime,
   },
   heroBadgeText: {
     color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
   },
   heroDate: {
-    color: 'rgba(255,255,255,0.6)',
-    fontSize: 12,
+    color: 'rgba(255,255,255,0.62)',
+    fontSize: 11.5,
     fontWeight: '600',
   },
   heroHeadline: {
-    fontSize: 22,
+    fontSize: 19,
     fontWeight: '700',
     color: '#FFFFFF',
-    lineHeight: 29,
-    letterSpacing: -0.3,
+    lineHeight: 25,
+    letterSpacing: -0.2,
   },
   heroHighlight: {
     color: theme.colors.lime,
     fontWeight: '800',
   },
   heroQuickList: {
-    marginTop: 14,
+    marginTop: 12,
     gap: 8,
   },
   heroQuickRow: {
@@ -738,44 +852,63 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: theme.colors.forestMid,
     borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     gap: 10,
   },
   heroQuickName: {
     color: '#FFFFFF',
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
   },
   heroQuickMeta: {
     color: 'rgba(255,255,255,0.65)',
-    fontSize: 12,
+    fontSize: 11.5,
     marginTop: 1,
   },
   heroQuickAmountPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 3,
     backgroundColor: theme.colors.lime,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: theme.radius.full,
   },
   heroQuickAmountText: {
     color: theme.colors.forest,
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
+  },
+  heroFooterRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 14,
   },
   heroFooterLink: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 16,
+    gap: 3,
   },
   heroFooterText: {
-    color: 'rgba(255,255,255,0.75)',
-    fontSize: 13,
+    color: 'rgba(255,255,255,0.78)',
+    fontSize: 12.5,
     fontWeight: '600',
+  },
+  heroNewPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: theme.colors.lime,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radius.full,
+  },
+  heroNewPillText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: theme.colors.forest,
   },
   bentoRow: {
     flexDirection: 'row',
@@ -785,8 +918,8 @@ const styles = StyleSheet.create({
   bentoCard: {
     flex: 1,
     backgroundColor: theme.colors.surface,
-    borderRadius: 22,
-    padding: 16,
+    borderRadius: 20,
+    padding: 14,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
@@ -794,19 +927,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   bentoLabel: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
     color: theme.colors.textSecondary,
   },
   bentoValue: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '800',
     color: theme.colors.text,
-    letterSpacing: -0.8,
-    marginBottom: 8,
+    letterSpacing: -0.6,
+    marginBottom: 6,
   },
   bentoTrendRow: {
     flexDirection: 'row',
@@ -814,7 +947,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   bentoTrendText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '600',
     color: theme.colors.textSecondary,
     flexShrink: 1,
@@ -826,7 +959,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 17,
+    fontSize: 15.5,
     fontWeight: '800',
     color: theme.colors.text,
     letterSpacing: -0.2,
@@ -837,13 +970,13 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   seeAllText: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '700',
     color: theme.colors.emerald,
   },
   txCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: theme.colors.border,
     overflow: 'hidden',
@@ -851,18 +984,18 @@ const styles = StyleSheet.create({
   txRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 11,
   },
   txRowBorder: {
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   txIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -870,12 +1003,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   txTitle: {
-    fontSize: 14.5,
+    fontSize: 14,
     fontWeight: '700',
     color: theme.colors.text,
   },
   txSub: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: theme.colors.textMuted,
     marginTop: 2,
   },
@@ -883,11 +1016,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   txTag: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   txAmount: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '800',
     color: theme.colors.text,
     marginTop: 2,
@@ -899,32 +1032,32 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 22,
-    padding: theme.spacing.xl,
+    borderRadius: 20,
+    padding: theme.spacing.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: 'center',
   },
   emptyIconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: theme.colors.surfaceMuted,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 8,
   },
   emptyCardTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: theme.colors.text,
     marginBottom: 4,
   },
   emptyCardText: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: theme.colors.textSecondary,
     textAlign: 'center',
-    lineHeight: 19,
+    lineHeight: 18,
   },
   modalOverlay: {
     flex: 1,
@@ -934,39 +1067,39 @@ const styles = StyleSheet.create({
   },
   quickSheet: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 26,
-    padding: 22,
-    marginBottom: 16,
+    borderRadius: 24,
+    padding: 20,
+    marginBottom: 14,
   },
   quickSheetTitle: {
-    fontSize: 19,
+    fontSize: 17.5,
     fontWeight: '800',
     color: theme.colors.text,
     marginBottom: 4,
   },
   quickSheetSub: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: theme.colors.textSecondary,
-    marginBottom: 16,
+    marginBottom: 14,
   },
   quickOption: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.surfaceMuted,
     borderRadius: 16,
-    padding: 14,
+    padding: 13,
     marginBottom: 10,
     gap: 12,
   },
   quickOptionIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
   quickOptionTitle: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: theme.colors.text,
   },
@@ -974,5 +1107,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: theme.colors.textSecondary,
     marginTop: 2,
+  },
+  allCaughtUpBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: theme.colors.successLight,
+    borderRadius: 14,
+    padding: 14,
+    marginBottom: 12,
+  },
+  allCaughtUpText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: theme.colors.success,
+  },
+  manageRemindersBtn: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  manageRemindersText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.emerald,
   },
 });

@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,14 +12,16 @@ import {
 } from 'react-native';
 import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { listPlanSummaries, type PlanSummary } from '../../db';
+import { listPlanSummaries, restorePlan, type PlanSummary } from '../../db';
 import { formatCurrency } from '../../domain';
+import { rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
 
 export default function ArchivedPlansScreen() {
   const router = useRouter();
   const [summaries, setSummaries] = useState<PlanSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -35,11 +38,39 @@ export default function ArchivedPlansScreen() {
     }, [load])
   );
 
+  function handleRestore(item: PlanSummary) {
+    const isIncreasing = item.plan.type === 'increasing';
+    Alert.alert(
+      'Restore Plan',
+      isIncreasing
+        ? `Restore "${item.plan.name}"? It will return to your active plans in a paused state so you can choose when to start a new cycle.`
+        : `Restore "${item.plan.name}" back to your active Flexible Savings plans?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          onPress: async () => {
+            setRestoringId(item.plan.id);
+            try {
+              await restorePlan(item.plan.id);
+              await rescheduleAllReminders();
+              await load();
+            } catch (err) {
+              Alert.alert('Error', err instanceof Error ? err.message : 'Could not restore plan.');
+            } finally {
+              setRestoringId(null);
+            }
+          },
+        },
+      ]
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <ScreenHeader
         title="Archived Plans"
-        subtitle="Read-only historical records preserved"
+        subtitle="Historical records preserved — restore anytime"
         showBack
       />
 
@@ -53,33 +84,58 @@ export default function ArchivedPlansScreen() {
             </View>
             <Text style={styles.emptyTitle}>No archived plans</Text>
             <Text style={styles.emptyText}>
-              When you archive a savings plan, it appears here for future reference.
+              When you archive a savings plan, it appears here for future reference or restoration.
             </Text>
           </View>
         ) : (
-          summaries.map((item) => (
-            <Pressable
-              key={item.plan.id}
-              style={({ pressed }) => [
-                styles.card,
-                theme.shadows.card,
-                pressed ? styles.pressed : null,
-              ]}
-              onPress={() => router.push(`/plans/${item.plan.id}`)}
-            >
-              <View style={styles.cardHeader}>
-                <Text style={styles.planName}>{item.plan.name}</Text>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>
-                    {item.plan.type === 'increasing' ? 'Increasing · Archived' : 'Flexible · Archived'}
-                  </Text>
+          summaries.map((item) => {
+            const isBusy = restoringId === item.plan.id;
+            return (
+              <Pressable
+                key={item.plan.id}
+                style={({ pressed }) => [
+                  styles.card,
+                  theme.shadows.card,
+                  pressed ? styles.pressed : null,
+                ]}
+                onPress={() => router.push(`/plans/${item.plan.id}`)}
+              >
+                <View style={styles.cardHeader}>
+                  <Text style={styles.planName}>{item.plan.name}</Text>
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>
+                      {item.plan.type === 'increasing'
+                        ? 'Increasing · Archived'
+                        : 'Flexible · Archived'}
+                    </Text>
+                  </View>
                 </View>
-              </View>
-              <Text style={styles.totalText}>
-                Total saved: {formatCurrency(item.lifetimeTotalPesewas)}
-              </Text>
-            </Pressable>
-          ))
+
+                <View style={styles.cardBottom}>
+                  <Text style={styles.totalText}>
+                    Total saved: {formatCurrency(item.lifetimeTotalPesewas)}
+                  </Text>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.restoreBtn,
+                      pressed ? styles.pressed : null,
+                      isBusy ? { opacity: 0.6 } : null,
+                    ]}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      handleRestore(item);
+                    }}
+                    disabled={isBusy}
+                  >
+                    <Ionicons name="refresh-outline" size={14} color={theme.colors.forest} />
+                    <Text style={styles.restoreBtnText}>
+                      {isBusy ? 'Restoring...' : 'Restore'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </Pressable>
+            );
+          })
         )}
 
         <FooterNote />
@@ -116,7 +172,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   planName: {
     flex: 1,
@@ -135,10 +191,30 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: theme.colors.textMuted,
   },
+  cardBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
   totalText: {
     fontSize: 14,
     fontWeight: '700',
     color: theme.colors.textSecondary,
+  },
+  restoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: theme.colors.limeSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: theme.radius.full,
+  },
+  restoreBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: theme.colors.forest,
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,

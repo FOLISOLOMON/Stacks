@@ -154,3 +154,32 @@ export async function archiveGoal(goalId: string): Promise<void> {
     });
   });
 }
+
+export async function restoreGoal(goalId: string): Promise<void> {
+  const db = await getDb();
+  const existing = await db.getFirstAsync<Goal>(
+    `SELECT * FROM goals WHERE id = ? AND deleted = 0`,
+    [goalId]
+  );
+  if (!existing) throw new Error('Goal not found.');
+  if (existing.status !== 'archived') {
+    throw new Error('Only archived goals can be restored.');
+  }
+
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE goals SET status = 'active', archived_at = NULL, updated_at = ? WHERE id = ?`,
+      [now, goalId]
+    );
+
+    await insertActivity(db, {
+      type: 'goal_restored',
+      refType: 'goal',
+      refId: goalId,
+      refName: existing.name,
+      message: `Restored goal "${existing.name}" from archive`,
+      at: now,
+    });
+  });
+}

@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,7 +12,7 @@ import {
 } from 'react-native';
 import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { listGoals, type GoalWithProgress } from '../../db';
+import { listGoals, restoreGoal, type GoalWithProgress } from '../../db';
 import { formatCurrency } from '../../domain';
 import { theme } from '../../theme';
 
@@ -19,6 +20,7 @@ export default function ArchivedGoalsScreen() {
   const router = useRouter();
   const [items, setItems] = useState<GoalWithProgress[]>([]);
   const [loading, setLoading] = useState(true);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -35,11 +37,35 @@ export default function ArchivedGoalsScreen() {
     }, [load])
   );
 
+  function handleRestore(item: GoalWithProgress) {
+    Alert.alert(
+      'Restore Goal',
+      `Restore "${item.goal.name}" back to your active Goals?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          onPress: async () => {
+            setRestoringId(item.goal.id);
+            try {
+              await restoreGoal(item.goal.id);
+              await load();
+            } catch (err) {
+              Alert.alert('Error', err instanceof Error ? err.message : 'Could not restore goal.');
+            } finally {
+              setRestoringId(null);
+            }
+          },
+        },
+      ]
+    );
+  }
+
   return (
     <View style={styles.screen}>
       <ScreenHeader
         title="Archived Goals"
-        subtitle="Read-only historical goal records"
+        subtitle="Historical goal records — restore anytime"
         showBack
       />
 
@@ -57,28 +83,52 @@ export default function ArchivedGoalsScreen() {
             </Text>
           </View>
         ) : (
-          items.map(({ goal, progress }) => (
-            <Pressable
-              key={goal.id}
-              style={({ pressed }) => [
-                styles.card,
-                theme.shadows.card,
-                pressed ? styles.pressed : null,
-              ]}
-              onPress={() => router.push(`/goals/${goal.id}`)}
-            >
-              <View style={styles.cardHeader}>
-                <Text style={styles.goalName}>{goal.name}</Text>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>Archived · {progress.percent}%</Text>
+          items.map((item) => {
+            const { goal, progress } = item;
+            const isBusy = restoringId === goal.id;
+            return (
+              <Pressable
+                key={goal.id}
+                style={({ pressed }) => [
+                  styles.card,
+                  theme.shadows.card,
+                  pressed ? styles.pressed : null,
+                ]}
+                onPress={() => router.push(`/goals/${goal.id}`)}
+              >
+                <View style={styles.cardHeader}>
+                  <Text style={styles.goalName}>{goal.name}</Text>
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>Archived · {progress.percent}%</Text>
+                  </View>
                 </View>
-              </View>
-              <Text style={styles.meta}>
-                Recorded {formatCurrency(progress.recordedPesewas)} of{' '}
-                {formatCurrency(progress.targetPesewas)}
-              </Text>
-            </Pressable>
-          ))
+
+                <View style={styles.cardBottom}>
+                  <Text style={styles.meta}>
+                    {formatCurrency(progress.recordedPesewas)} /{' '}
+                    {formatCurrency(progress.targetPesewas)}
+                  </Text>
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.restoreBtn,
+                      pressed ? styles.pressed : null,
+                      isBusy ? { opacity: 0.6 } : null,
+                    ]}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      handleRestore(item);
+                    }}
+                    disabled={isBusy}
+                  >
+                    <Ionicons name="refresh-outline" size={14} color={theme.colors.forest} />
+                    <Text style={styles.restoreBtnText}>
+                      {isBusy ? 'Restoring...' : 'Restore'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </Pressable>
+            );
+          })
         )}
 
         <FooterNote />
@@ -115,7 +165,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   goalName: {
     flex: 1,
@@ -134,10 +184,30 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: theme.colors.textMuted,
   },
+  cardBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+  },
   meta: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: theme.colors.textSecondary,
+  },
+  restoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: theme.colors.limeSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: theme.radius.full,
+  },
+  restoreBtnText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: theme.colors.forest,
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,

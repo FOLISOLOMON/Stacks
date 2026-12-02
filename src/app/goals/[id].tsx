@@ -19,6 +19,7 @@ import {
   archiveGoal,
   getGoalDetail,
   recordGoalContribution,
+  restoreGoal,
   reverseContribution,
   updateGoal,
   type GoalDetail,
@@ -165,6 +166,31 @@ export default function GoalDetailScreen() {
     );
   }
 
+  function handleRestore() {
+    if (!detail) return;
+    Alert.alert(
+      'Restore Goal',
+      `Restore "${detail.goal.name}" back to your active Goals?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Restore',
+          onPress: async () => {
+            setBusy(true);
+            try {
+              await restoreGoal(detail.goal.id);
+              await load();
+            } catch (err) {
+              Alert.alert('Error', err instanceof Error ? err.message : 'Could not restore goal.');
+            } finally {
+              setBusy(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
   if (loading) {
     return (
       <View style={styles.screen}>
@@ -274,7 +300,27 @@ export default function GoalDetailScreen() {
               <Text style={styles.forestBtnText}>Record Contribution</Text>
             </Pressable>
           </View>
-        ) : null}
+        ) : (
+          <View style={[styles.actionsCard, theme.shadows.card]}>
+            <Pressable
+              style={[styles.actionRow, styles.actionRowLast]}
+              onPress={handleRestore}
+              disabled={busy}
+            >
+              <View style={styles.actionLeft}>
+                <View
+                  style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
+                >
+                  <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
+                  Restore Goal
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          </View>
+        )}
 
         <View style={[styles.card, theme.shadows.card]}>
           <Text style={styles.cardTitle}>Contribution History</Text>
@@ -354,7 +400,27 @@ export default function GoalDetailScreen() {
               <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
             </Pressable>
           </View>
-        ) : null}
+        ) : (
+          <View style={[styles.actionsCard, theme.shadows.card]}>
+            <Pressable
+              style={[styles.actionRow, styles.actionRowLast]}
+              onPress={handleRestore}
+              disabled={busy}
+            >
+              <View style={styles.actionLeft}>
+                <View
+                  style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
+                >
+                  <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
+                  Restore Goal
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          </View>
+        )}
 
         <FooterNote />
       </ScrollView>

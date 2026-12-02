@@ -752,6 +752,53 @@ export async function archivePlan(planId: string): Promise<void> {
   });
 }
 
+export async function restorePlan(planId: string): Promise<void> {
+  const db = await getDb();
+  const existing = await db.getFirstAsync<Plan>(
+    `SELECT * FROM plans WHERE id = ? AND deleted = 0`,
+    [planId]
+  );
+  if (!existing) throw new Error('Plan not found.');
+  if (existing.status !== 'archived') {
+    throw new Error('Only archived plans can be restored.');
+  }
+
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    if (existing.type === 'flexible') {
+      await db.runAsync(
+        `UPDATE plans SET status = 'active', archived_at = NULL, updated_at = ? WHERE id = ?`,
+        [now, planId]
+      );
+    } else {
+      await db.runAsync(
+        `UPDATE plans SET status = 'paused', archived_at = NULL, updated_at = ? WHERE id = ?`,
+        [now, planId]
+      );
+
+      const latestCycle = await db.getFirstAsync<Cycle>(
+        `SELECT * FROM cycles WHERE plan_id = ? AND deleted = 0 ORDER BY cycle_number DESC LIMIT 1`,
+        [planId]
+      );
+      if (latestCycle && latestCycle.status !== 'completed') {
+        await db.runAsync(
+          `UPDATE cycles SET status = 'completed', completed_at = ?, updated_at = ? WHERE id = ?`,
+          [existing.archived_at ?? now, now, latestCycle.id]
+        );
+      }
+    }
+
+    await insertActivity(db, {
+      type: 'plan_restored',
+      refType: 'plan',
+      refId: planId,
+      refName: existing.name,
+      message: `Restored plan "${existing.name}" from archive`,
+      at: now,
+    });
+  });
+}
+
 export async function listPlansForReminders(): Promise<
   { plan: Plan; latestCycle: Cycle | null }[]
 > {
