@@ -1,4 +1,5 @@
-import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -10,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { FooterNote } from '../../../components/FooterNote';
+import { ScreenHeader } from '../../../components/ScreenHeader';
 import { getCycleDetail, reverseContribution } from '../../../db';
 import {
   formatCurrency,
@@ -25,7 +27,6 @@ import { theme } from '../../../theme';
 
 export default function CycleDetailScreen() {
   const { cycleId } = useLocalSearchParams<{ cycleId: string }>();
-  const navigation = useNavigation();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<{
     plan: Plan;
@@ -39,15 +40,10 @@ export default function CycleDetailScreen() {
     try {
       const res = await getCycleDetail(cycleId);
       setData(res);
-      if (res) {
-        navigation.setOptions({
-          title: `${res.plan.name} · Cycle ${res.cycle.cycle_number}`,
-        });
-      }
     } finally {
       setLoading(false);
     }
-  }, [cycleId, navigation]);
+  }, [cycleId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -80,16 +76,22 @@ export default function CycleDetailScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={styles.screen}>
+        <ScreenHeader title="Cycle Details" showBack />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={theme.colors.forest} />
+        </View>
       </View>
     );
   }
 
   if (!data) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Cycle not found.</Text>
+      <View style={styles.screen}>
+        <ScreenHeader title="Cycle Details" showBack />
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>Cycle not found.</Text>
+        </View>
       </View>
     );
   }
@@ -105,93 +107,141 @@ export default function CycleDetailScreen() {
     .reduce((s, c) => s + c.amount_pesewas, 0);
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.card}>
-        <Text style={styles.title}>
-          Cycle {cycle.cycle_number} ({cycle.status})
-        </Text>
-        <Text style={styles.meta}>
-          Started {formatDisplayDate(cycle.start_date)} · {cycle.duration_days} days
-        </Text>
-        <Text style={styles.meta}>
-          Schedule snapshot: {formatCurrency(cycle.start_amount)} start +{' '}
-          {formatCurrency(cycle.daily_increase)}/day
-        </Text>
-        <View style={styles.totalsRow}>
-          <View>
-            <Text style={styles.totalLabel}>Scheduled Saved</Text>
-            <Text style={styles.totalValue}>{formatCurrency(scheduledTotal)}</Text>
-          </View>
-          <View>
-            <Text style={styles.totalLabel}>Separate Excess</Text>
-            <Text style={[styles.totalValue, { color: theme.colors.accent }]}>
-              {formatCurrency(excessTotal)}
-            </Text>
+    <View style={styles.screen}>
+      <ScreenHeader
+        title={`Cycle ${cycle.cycle_number}`}
+        subtitle={plan.name}
+        showBack
+      />
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={[styles.heroCard, theme.shadows.floating]}>
+          <Text style={styles.heroOverline}>
+            Started {formatDisplayDate(cycle.start_date)} · {cycle.duration_days} days
+          </Text>
+          <Text style={styles.heroMeta}>
+            Snapshot: {formatCurrency(cycle.start_amount)} + {formatCurrency(cycle.daily_increase)}
+            /day ({cycle.status})
+          </Text>
+
+          <View style={styles.totalsRow}>
+            <View>
+              <Text style={styles.totalLabel}>Scheduled Saved</Text>
+              <Text style={styles.totalValue}>{formatCurrency(scheduledTotal)}</Text>
+            </View>
+            <View>
+              <Text style={styles.totalLabel}>Separate Excess</Text>
+              <Text style={[styles.totalValue, { color: theme.colors.lime }]}>
+                {formatCurrency(excessTotal)}
+              </Text>
+            </View>
           </View>
         </View>
-      </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Daily Breakdown</Text>
-        {daysState.map((d) => (
-          <View key={d.dayNumber} style={styles.dayRow}>
-            <Text style={styles.dayLabel}>
-              Day {d.dayNumber} ({formatCurrency(d.expectedPesewas)})
-            </Text>
-            <Text
+        <View style={[styles.card, theme.shadows.card]}>
+          <Text style={styles.sectionTitle}>Daily Breakdown</Text>
+          {daysState.map((d, idx) => (
+            <View
+              key={d.dayNumber}
               style={[
-                styles.dayStatus,
-                d.status === 'completed'
-                  ? { color: theme.colors.success }
-                  : d.status === 'missed'
-                  ? { color: theme.colors.textMuted }
-                  : { color: theme.colors.primary },
+                styles.dayRow,
+                idx === daysState.length - 1 ? { borderBottomWidth: 0 } : null,
               ]}
             >
-              {d.status === 'completed'
-                ? 'Completed ✓'
-                : d.status === 'missed'
-                ? 'Missed'
-                : d.status === 'today_pending'
-                ? 'Today Pending'
-                : 'Upcoming'}
-            </Text>
-          </View>
-        ))}
-      </View>
+              <Text style={styles.dayLabel}>
+                Day {d.dayNumber} · {formatCurrency(d.expectedPesewas)}
+              </Text>
+              <Text
+                style={[
+                  styles.dayStatus,
+                  d.status === 'completed'
+                    ? { color: theme.colors.success }
+                    : d.status === 'missed'
+                    ? { color: theme.colors.textMuted }
+                    : { color: theme.colors.emerald },
+                ]}
+              >
+                {d.status === 'completed'
+                  ? 'Completed ✓'
+                  : d.status === 'missed'
+                  ? 'Missed'
+                  : d.status === 'today_pending'
+                  ? 'Today Pending'
+                  : 'Upcoming'}
+              </Text>
+            </View>
+          ))}
+        </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Contribution Records</Text>
-        {contributions.length === 0 ? (
-          <Text style={styles.emptyText}>No contributions in this cycle.</Text>
-        ) : (
-          contributions.map((c) => {
-            const isReversed = c.reversed === 1;
-            return (
-              <View key={c.id} style={styles.recordRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.recordAmount, isReversed ? styles.reversedText : null]}>
-                    {formatCurrency(c.amount_pesewas)} ·{' '}
-                    {c.kind === 'excess' ? 'Separate Excess' : `Day ${c.day_number ?? '-'}`}
-                    {isReversed ? ' (Reversed)' : ''}
-                  </Text>
-                  <Text style={styles.recordMeta}>
-                    {new Date(c.recorded_at).toLocaleString()}
-                  </Text>
+        <View style={[styles.card, theme.shadows.card]}>
+          <Text style={styles.sectionTitle}>Contribution Records</Text>
+          {contributions.length === 0 ? (
+            <Text style={styles.emptyText}>No contributions in this cycle.</Text>
+          ) : (
+            contributions.map((c, idx) => {
+              const isReversed = c.reversed === 1;
+              return (
+                <View
+                  key={c.id}
+                  style={[
+                    styles.recordRow,
+                    idx === contributions.length - 1 ? { borderBottomWidth: 0 } : null,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.recordIcon,
+                      {
+                        backgroundColor: isReversed
+                          ? theme.colors.dangerLight
+                          : c.kind === 'excess'
+                          ? theme.colors.accentLight
+                          : theme.colors.limeSoft,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={
+                        isReversed
+                          ? 'arrow-undo-outline'
+                          : c.kind === 'excess'
+                          ? 'sparkles-outline'
+                          : 'checkmark-circle-outline'
+                      }
+                      size={18}
+                      color={
+                        isReversed
+                          ? theme.colors.danger
+                          : c.kind === 'excess'
+                          ? theme.colors.accent
+                          : theme.colors.forest
+                      }
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.recordAmount, isReversed ? styles.reversedText : null]}>
+                      {formatCurrency(c.amount_pesewas)} ·{' '}
+                      {c.kind === 'excess' ? 'Separate Excess' : `Day ${c.day_number ?? '-'}`}
+                      {isReversed ? ' (Reversed)' : ''}
+                    </Text>
+                    <Text style={styles.recordMeta}>
+                      {new Date(c.recorded_at).toLocaleString()}
+                    </Text>
+                  </View>
+                  {!isReversed && !isArchived ? (
+                    <Pressable style={styles.reverseBtn} onPress={() => handleReverse(c)}>
+                      <Text style={styles.reverseBtnText}>Reverse</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
-                {!isReversed && !isArchived ? (
-                  <Pressable style={styles.reverseBtn} onPress={() => handleReverse(c)}>
-                    <Text style={styles.reverseBtnText}>Reverse</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })
-        )}
-      </View>
+              );
+            })
+          )}
+        </View>
 
-      <FooterNote />
-    </ScrollView>
+        <FooterNote />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -201,7 +251,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   content: {
-    padding: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
   },
   centered: {
@@ -213,57 +263,64 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: theme.colors.textMuted,
   },
+  heroCard: {
+    backgroundColor: theme.colors.forest,
+    borderRadius: 24,
+    padding: 20,
+    marginBottom: theme.spacing.md,
+  },
+  heroOverline: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    marginBottom: 4,
+  },
+  heroMeta: {
+    fontSize: 12.5,
+    color: 'rgba(255,255,255,0.7)',
+  },
+  totalsRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.xxl,
+    marginTop: 16,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.14)',
+  },
+  totalLabel: {
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.68)',
+    marginBottom: 2,
+  },
+  totalValue: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    borderRadius: 22,
+    padding: 18,
     borderWidth: 1,
     borderColor: theme.colors.border,
     marginBottom: theme.spacing.md,
   },
-  title: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: theme.colors.text,
-    marginBottom: 4,
-  },
-  meta: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    marginBottom: 2,
-  },
-  totalsRow: {
-    flexDirection: 'row',
-    gap: theme.spacing.xl,
-    marginTop: theme.spacing.md,
-    paddingTop: theme.spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-  },
-  totalLabel: {
-    fontSize: 12,
-    color: theme.colors.textMuted,
-  },
-  totalValue: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: theme.colors.text,
-  },
   sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 15.5,
+    fontWeight: '800',
     color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
+    marginBottom: 10,
   },
   dayRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
   dayLabel: {
     fontSize: 14,
+    fontWeight: '600',
     color: theme.colors.text,
   },
   dayStatus: {
@@ -273,10 +330,17 @@ const styles = StyleSheet.create({
   recordRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
     gap: 10,
+  },
+  recordIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   recordAmount: {
     fontSize: 14,
@@ -293,15 +357,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   reverseBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.danger,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.dangerLight,
   },
   reverseBtnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: theme.colors.danger,
   },
 });

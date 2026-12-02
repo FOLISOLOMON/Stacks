@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -10,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { FooterNote } from '../../../components/FooterNote';
+import { ScreenHeader } from '../../../components/ScreenHeader';
 import { getIncreasingPlanDetail, reverseContribution, type IncreasingPlanDetail } from '../../../db';
 import {
   formatCurrency,
@@ -67,41 +69,95 @@ export default function PlanHistoryScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={styles.screen}>
+        <ScreenHeader title="Cycle History" showBack />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={theme.colors.forest} />
+        </View>
       </View>
     );
   }
 
   if (!detail) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Plan not found.</Text>
+      <View style={styles.screen}>
+        <ScreenHeader title="Cycle History" showBack />
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>Plan not found.</Text>
+        </View>
       </View>
     );
   }
 
   const isArchived = detail.plan.status === 'archived';
+  const cycleStats = detail.cycles.map((cycle) => {
+    const total = detail.contributions
+      .filter((c) => c.cycle_id === cycle.id && isActiveContribution(c))
+      .reduce((s, c) => s + c.amount_pesewas, 0);
+    return { cycle, total };
+  });
+  const maxTotal = Math.max(1, ...cycleStats.map((item) => item.total));
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.sectionTitle}>Cycles ({detail.cycles.length})</Text>
-      {detail.cycles.map((cycle) => {
-        const cycleContribs = detail.contributions.filter(
-          (c) => c.cycle_id === cycle.id && isActiveContribution(c)
-        );
-        const cycleTotal = cycleContribs.reduce((s, c) => s + c.amount_pesewas, 0);
+    <View style={styles.screen}>
+      <ScreenHeader title="Cycle History" subtitle={detail.plan.name} showBack />
 
-        return (
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Image 3-inspired Horizontal Lime Comparison Chart */}
+        {cycleStats.length > 0 ? (
+          <View style={[styles.chartCard, theme.shadows.card]}>
+            <View style={styles.chartHeader}>
+              <Text style={styles.chartTitle}>Cycle Totals Comparison</Text>
+              <Ionicons name="bar-chart-outline" size={18} color={theme.colors.textMuted} />
+            </View>
+            {cycleStats.map(({ cycle, total }) => {
+              const barPct = total > 0 ? Math.max(8, Math.round((total / maxTotal) * 100)) : 0;
+              return (
+                <View key={cycle.id} style={styles.barGroup}>
+                  <View style={styles.barLabelRow}>
+                    <Text style={styles.barLabel}>Cycle {cycle.cycle_number}</Text>
+                    <Text style={styles.barAmount}>({formatCurrency(total)})</Text>
+                  </View>
+                  <View style={styles.barTrack}>
+                    <View style={[styles.barFill, { width: `${barPct}%` }]} />
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        <Text style={styles.sectionTitle}>Cycles ({detail.cycles.length})</Text>
+        {cycleStats.map(({ cycle, total }) => (
           <Pressable
             key={cycle.id}
-            style={({ pressed }) => [styles.cycleCard, pressed ? styles.pressed : null]}
+            style={({ pressed }) => [
+              styles.cycleCard,
+              theme.shadows.card,
+              pressed ? styles.pressed : null,
+            ]}
             onPress={() => router.push(`/plans/cycle/${cycle.id}`)}
           >
             <View style={styles.cycleTop}>
               <Text style={styles.cycleTitle}>Cycle {cycle.cycle_number}</Text>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>{cycle.status.toUpperCase()}</Text>
+              <View
+                style={[
+                  styles.badge,
+                  cycle.status === 'active'
+                    ? { backgroundColor: theme.colors.limeSoft }
+                    : { backgroundColor: theme.colors.surfaceMuted },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.badgeText,
+                    cycle.status === 'active'
+                      ? { color: theme.colors.forest }
+                      : { color: theme.colors.textSecondary },
+                  ]}
+                >
+                  {cycle.status.toUpperCase()}
+                </Text>
               </View>
             </View>
             <Text style={styles.cycleSub}>
@@ -109,47 +165,84 @@ export default function PlanHistoryScreen() {
               {formatCurrency(cycle.start_amount)} + {formatCurrency(cycle.daily_increase)}/day)
             </Text>
             <View style={styles.cycleBottom}>
-              <Text style={styles.cycleTotal}>Saved: {formatCurrency(cycleTotal)}</Text>
-              <Text style={styles.inspectLink}>Inspect Cycle ›</Text>
+              <Text style={styles.cycleTotal}>Saved: {formatCurrency(total)}</Text>
+              <View style={styles.inspectRow}>
+                <Text style={styles.inspectLink}>Inspect</Text>
+                <Ionicons name="chevron-forward" size={14} color={theme.colors.emerald} />
+              </View>
             </View>
           </Pressable>
-        );
-      })}
+        ))}
 
-      <Text style={[styles.sectionTitle, { marginTop: theme.spacing.md }]}>
-        All Contribution Records
-      </Text>
-      <View style={styles.recordsCard}>
-        {detail.contributions.length === 0 ? (
-          <Text style={styles.emptyText}>No contributions recorded yet.</Text>
-        ) : (
-          detail.contributions.map((c) => {
-            const isReversed = c.reversed === 1;
-            return (
-              <View key={c.id} style={styles.recordRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.recordAmount, isReversed ? styles.reversedText : null]}>
-                    {formatCurrency(c.amount_pesewas)} ·{' '}
-                    {c.kind === 'excess' ? 'Separate Excess' : `Day ${c.day_number ?? '-'}`}
-                    {isReversed ? ' (Reversed)' : ''}
-                  </Text>
-                  <Text style={styles.recordMeta}>
-                    {new Date(c.recorded_at).toLocaleString()}
-                  </Text>
+        <Text style={[styles.sectionTitle, { marginTop: theme.spacing.md }]}>
+          All Contribution Records
+        </Text>
+        <View style={[styles.recordsCard, theme.shadows.card]}>
+          {detail.contributions.length === 0 ? (
+            <Text style={styles.emptyText}>No contributions recorded yet.</Text>
+          ) : (
+            detail.contributions.map((c, idx) => {
+              const isReversed = c.reversed === 1;
+              const isLast = idx === detail.contributions.length - 1;
+              return (
+                <View
+                  key={c.id}
+                  style={[styles.recordRow, isLast ? { borderBottomWidth: 0 } : null]}
+                >
+                  <View
+                    style={[
+                      styles.recordIcon,
+                      {
+                        backgroundColor: isReversed
+                          ? theme.colors.dangerLight
+                          : c.kind === 'excess'
+                          ? theme.colors.accentLight
+                          : theme.colors.limeSoft,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={
+                        isReversed
+                          ? 'arrow-undo-outline'
+                          : c.kind === 'excess'
+                          ? 'sparkles-outline'
+                          : 'checkmark-circle-outline'
+                      }
+                      size={18}
+                      color={
+                        isReversed
+                          ? theme.colors.danger
+                          : c.kind === 'excess'
+                          ? theme.colors.accent
+                          : theme.colors.forest
+                      }
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.recordAmount, isReversed ? styles.reversedText : null]}>
+                      {formatCurrency(c.amount_pesewas)} ·{' '}
+                      {c.kind === 'excess' ? 'Separate Excess' : `Day ${c.day_number ?? '-'}`}
+                      {isReversed ? ' (Reversed)' : ''}
+                    </Text>
+                    <Text style={styles.recordMeta}>
+                      {new Date(c.recorded_at).toLocaleString()}
+                    </Text>
+                  </View>
+                  {!isReversed && !isArchived ? (
+                    <Pressable style={styles.reverseBtn} onPress={() => handleReverse(c)}>
+                      <Text style={styles.reverseBtnText}>Reverse</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
-                {!isReversed && !isArchived ? (
-                  <Pressable style={styles.reverseBtn} onPress={() => handleReverse(c)}>
-                    <Text style={styles.reverseBtnText}>Reverse</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })
-        )}
-      </View>
+              );
+            })
+          )}
+        </View>
 
-      <FooterNote />
-    </ScrollView>
+        <FooterNote />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -159,7 +252,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   content: {
-    padding: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
   },
   centered: {
@@ -167,9 +260,57 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  chartCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 22,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    marginBottom: theme.spacing.lg,
+  },
+  chartHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  chartTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: theme.colors.text,
+  },
+  barGroup: {
+    marginBottom: 12,
+  },
+  barLabelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  barLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+  },
+  barAmount: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: theme.colors.accent,
+  },
+  barTrack: {
+    height: 14,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radius.full,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    backgroundColor: theme.colors.lime,
+    borderRadius: theme.radius.full,
+  },
   sectionTitle: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
@@ -177,8 +318,8 @@ const styles = StyleSheet.create({
   },
   cycleCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    borderRadius: 20,
+    padding: 16,
     borderWidth: 1,
     borderColor: theme.colors.border,
     marginBottom: theme.spacing.md,
@@ -194,19 +335,17 @@ const styles = StyleSheet.create({
   },
   cycleTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
   },
   badge: {
-    backgroundColor: theme.colors.surfaceMuted,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: theme.radius.full,
   },
   badgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: theme.colors.textSecondary,
   },
   cycleSub: {
     fontSize: 13,
@@ -220,18 +359,23 @@ const styles = StyleSheet.create({
   },
   cycleTotal: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
+  },
+  inspectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
   },
   inspectLink: {
     fontSize: 13,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: theme.colors.emerald,
   },
   recordsCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    borderRadius: 22,
+    padding: 16,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
@@ -242,10 +386,17 @@ const styles = StyleSheet.create({
   recordRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
     gap: 10,
+  },
+  recordIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   recordAmount: {
     fontSize: 14,
@@ -262,15 +413,14 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   reverseBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.danger,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.dangerLight,
   },
   reverseBtnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: theme.colors.danger,
   },
 });

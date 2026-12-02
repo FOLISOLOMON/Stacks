@@ -1,5 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Link, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +17,7 @@ import {
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
 import { FooterNote } from '../../components/FooterNote';
+import { ScreenHeader } from '../../components/ScreenHeader';
 import {
   archivePlan,
   getFlexiblePlanDetail,
@@ -49,7 +51,6 @@ import { theme } from '../../theme';
 export default function PlanDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const navigation = useNavigation();
 
   const [loading, setLoading] = useState(true);
   const [increasingDetail, setIncreasingDetail] = useState<IncreasingPlanDetail | null>(null);
@@ -88,14 +89,12 @@ export default function PlanDetailScreen() {
       if (inc) {
         setIncreasingDetail(inc);
         setFlexibleDetail(null);
-        navigation.setOptions({ title: inc.plan.name });
         return;
       }
       const flex = await getFlexiblePlanDetail(id);
       if (flex) {
         setFlexibleDetail(flex);
         setIncreasingDetail(null);
-        navigation.setOptions({ title: flex.plan.name });
         setFlexAmountText((prev) =>
           prev === '' && flex.plan.suggested_amount !== null
             ? pesewasToInputString(flex.plan.suggested_amount)
@@ -105,7 +104,7 @@ export default function PlanDetailScreen() {
     } finally {
       setLoading(false);
     }
-  }, [id, navigation]);
+  }, [id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -373,16 +372,22 @@ export default function PlanDetailScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={styles.screen}>
+        <ScreenHeader title="Plan Details" showBack />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={theme.colors.forest} />
+        </View>
       </View>
     );
   }
 
   if (!increasingDetail && !flexibleDetail) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Plan not found.</Text>
+      <View style={styles.screen}>
+        <ScreenHeader title="Plan Details" showBack />
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>Plan not found.</Text>
+        </View>
       </View>
     );
   }
@@ -415,291 +420,371 @@ export default function PlanDetailScreen() {
       todayExpectedPesewas !== null;
 
     const tomorrowStr = addDays(toDateString(), 1);
+    const completedCount = daysState.filter((d) => d.status === 'completed').length;
+    const cycleDur = latestCycle?.duration_days ?? 1;
+    const completedPct = Math.min(100, Math.round((completedCount / cycleDur) * 100));
+
+    const statusLabel = isArchived
+      ? 'Archived'
+      : isCycleComplete
+      ? 'Cycle Complete'
+      : isPausedMidCycle
+      ? 'Paused'
+      : isScheduledFuture
+      ? 'Scheduled'
+      : 'Active';
 
     return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        {/* Status header */}
-        <View style={styles.headerCard}>
-          <View style={styles.headerTopRow}>
-            <Text style={styles.planTitle}>{plan.name}</Text>
-            <View
-              style={[
-                styles.statusPill,
-                isArchived
-                  ? styles.pillMuted
-                  : isCycleComplete || isPausedMidCycle
-                  ? styles.pillAmber
-                  : styles.pillTeal,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusPillText,
-                  isArchived
-                    ? styles.pillTextMuted
-                    : isCycleComplete || isPausedMidCycle
-                    ? styles.pillTextAmber
-                    : styles.pillTextTeal,
-                ]}
-              >
-                {isArchived
-                  ? 'Archived'
-                  : isCycleComplete
-                  ? 'Cycle Complete'
-                  : isPausedMidCycle
-                  ? 'Paused'
-                  : isScheduledFuture
-                  ? 'Scheduled'
-                  : 'Active'}
-              </Text>
-            </View>
-          </View>
-
-          {latestCycle ? (
-            <Text style={styles.cycleMeta}>
-              Cycle {latestCycle.cycle_number} · Start {formatCurrency(latestCycle.start_amount)} +{' '}
-              {formatCurrency(latestCycle.daily_increase)}/day · {latestCycle.duration_days} days
-            </Text>
-          ) : null}
-        </View>
-
-        {/* Primary Action Area */}
-        {canRecordToday && todayExpectedPesewas !== null && currentDayNumber !== null ? (
-          <View style={styles.todayCard}>
-            <Text style={styles.todayDayLabel}>
-              Day {currentDayNumber} of {latestCycle!.duration_days}
-            </Text>
-            <Text style={styles.todayAmount}>{formatCurrency(todayExpectedPesewas)}</Text>
-            <Text style={styles.todaySub}>Today&apos;s scheduled savings</Text>
-
-            <Pressable
-              style={[
-                styles.primaryBtn,
-                todayCompleted ? styles.primaryBtnDone : null,
-                busy ? styles.btnDisabled : null,
-              ]}
-              onPress={handleSaveToday}
-              disabled={todayCompleted || busy}
-            >
-              <Text style={styles.primaryBtnText}>
-                {todayCompleted ? 'Recorded ✓' : "I've Saved Today's Amount"}
-              </Text>
-            </Pressable>
-
-            {!todayCompleted ? (
-              <Pressable
-                style={styles.secondaryLinkBtn}
-                onPress={() => {
-                  setCustomAmountText(pesewasToInputString(todayExpectedPesewas));
-                  setCustomError(null);
-                  setCustomModalOpen(true);
-                }}
-              >
-                <Text style={styles.secondaryLinkText}>Saved a different amount</Text>
+      <View style={styles.screen}>
+        <ScreenHeader
+          title={plan.name}
+          subtitle={
+            latestCycle
+              ? `Cycle ${latestCycle.cycle_number} · ${formatCurrency(
+                  latestCycle.start_amount
+                )} + ${formatCurrency(latestCycle.daily_increase)}/day`
+              : 'Increasing Savings'
+          }
+          showBack
+          rightSlot={
+            <Link href={`/plans/${plan.id}/history`} asChild>
+              <Pressable style={styles.headerIconBtn}>
+                <Ionicons name="time-outline" size={20} color={theme.colors.forest} />
               </Pressable>
-            ) : null}
-          </View>
-        ) : null}
+            </Link>
+          }
+        />
 
-        {/* Scheduled for future */}
-        {!isArchived && isScheduledFuture && latestCycle ? (
-          <View style={styles.bannerCard}>
-            <Text style={styles.bannerTitle}>Cycle {latestCycle.cycle_number} starts soon</Text>
-            <Text style={styles.bannerText}>
-              Day 1 begins on {formatDisplayDate(latestCycle.start_date)} with{' '}
-              {formatCurrency(latestCycle.start_amount)}.
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Manually Paused */}
-        {!isArchived && isPausedMidCycle && latestCycle ? (
-          <View style={styles.bannerCard}>
-            <Text style={styles.bannerTitle}>Plan Paused</Text>
-            <Text style={styles.bannerText}>
-              {latestCycle.paused_at_day !== null
-                ? `Paused on Day ${latestCycle.paused_at_day} of ${latestCycle.duration_days}. Resuming will continue directly from Day ${latestCycle.paused_at_day}.`
-                : 'Paused before start date. No missed-day penalties or catch-up payments.'}
-            </Text>
-            <Pressable
-              style={styles.primaryBtn}
-              onPress={handlePauseOrResume}
-              disabled={busy}
-            >
-              <Text style={styles.primaryBtnText}>Resume Plan</Text>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {/* Cycle Completed */}
-        {!isArchived && isCycleComplete && latestCycle ? (
-          <View style={styles.bannerCard}>
-            <Text style={styles.bannerTitle}>
-              Cycle {latestCycle.cycle_number} Complete
-            </Text>
-            <Text style={styles.bannerText}>
-              When would you like to begin Cycle {latestCycle.cycle_number + 1}? The next cycle starts fresh from your plan&apos;s configured starting amount ({formatCurrency(plan.start_amount ?? 100)}).
-            </Text>
-            <View style={styles.bannerBtnRow}>
-              <Pressable
-                style={[styles.primaryBtn, { flex: 1 }]}
-                onPress={() => handleStartNextCycle(tomorrowStr)}
-                disabled={busy}
-              >
-                <Text style={styles.primaryBtnText}>Start Tomorrow</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.outlineBtn, { flex: 1 }]}
-                onPress={() => {
-                  setNextCycleDateStr(toDateString());
-                  setShowNextCyclePicker(true);
-                }}
-                disabled={busy}
-              >
-                <Text style={styles.outlineBtnText}>Pick a Date</Text>
-              </Pressable>
-            </View>
-
-            {showNextCyclePicker ? (
-              <View style={{ marginTop: 12 }}>
-                <DateTimePicker
-                  value={dateStringToLocalDate(nextCycleDateStr)}
-                  mode="date"
-                  minimumDate={new Date()}
-                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  onChange={(_e, selectedDate) => {
-                    if (Platform.OS === 'android') {
-                      setShowNextCyclePicker(false);
-                      if (selectedDate) {
-                        handleStartNextCycle(toDateString(selectedDate));
-                      }
-                    } else if (selectedDate) {
-                      setNextCycleDateStr(toDateString(selectedDate));
-                    }
-                  }}
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          {/* Hero Dark Forest Card */}
+          <View style={[styles.heroCard, theme.shadows.floating]}>
+            <View style={styles.heroTopRow}>
+              <View style={styles.heroStatusPill}>
+                <View
+                  style={[
+                    styles.heroStatusDot,
+                    {
+                      backgroundColor: isArchived
+                        ? theme.colors.textMuted
+                        : isCycleComplete || isPausedMidCycle
+                        ? theme.colors.accent
+                        : theme.colors.lime,
+                    },
+                  ]}
                 />
-                {Platform.OS === 'ios' ? (
-                  <Pressable
-                    style={[styles.primaryBtn, { marginTop: 8 }]}
-                    onPress={() => handleStartNextCycle(nextCycleDateStr)}
-                  >
-                    <Text style={styles.primaryBtnText}>
-                      Start on {formatDisplayDate(nextCycleDateStr)}
-                    </Text>
-                  </Pressable>
-                ) : null}
+                <Text style={styles.heroStatusText}>{statusLabel}</Text>
               </View>
-            ) : null}
-          </View>
-        ) : null}
+              {latestCycle ? (
+                <Text style={styles.heroMetaRight}>
+                  {completedCount}/{latestCycle.duration_days} days saved
+                </Text>
+              ) : null}
+            </View>
 
-        {/* Totals */}
-        <View style={styles.totalsGrid}>
-          <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>Current Cycle Total</Text>
-            <Text style={styles.totalValue}>{formatCurrency(totals.cycleTotalPesewas)}</Text>
-          </View>
-          <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>Lifetime Total</Text>
-            <Text style={styles.totalValue}>{formatCurrency(totals.lifetimeTotalPesewas)}</Text>
-          </View>
-          <View style={[styles.totalBox, styles.excessBox]}>
-            <Text style={styles.totalLabel}>Separate Excess</Text>
-            <Text style={[styles.totalValue, { color: theme.colors.accent }]}>
-              {formatCurrency(totals.lifetimeExcessPesewas)}
-            </Text>
-          </View>
-        </View>
+            {canRecordToday && todayExpectedPesewas !== null && currentDayNumber !== null ? (
+              <>
+                <Text style={styles.heroOverline}>
+                  Day {currentDayNumber} of {latestCycle!.duration_days} · Today&apos;s Target
+                </Text>
+                <Text style={styles.heroAmount}>{formatCurrency(todayExpectedPesewas)}</Text>
 
-        {/* Day Grid */}
-        {latestCycle ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              Cycle {latestCycle.cycle_number} Schedule
-            </Text>
-            <View style={styles.dayGrid}>
-              {daysState.map((d) => {
-                const isDone = d.status === 'completed';
-                const isMissed = d.status === 'missed';
-                const isToday = d.status === 'today_pending';
-                return (
-                  <View
-                    key={d.dayNumber}
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.limeCtaBtn,
+                    todayCompleted ? styles.emeraldDoneBtn : null,
+                    busy ? { opacity: 0.8 } : null,
+                    pressed ? { opacity: 0.9 } : null,
+                  ]}
+                  onPress={handleSaveToday}
+                  disabled={todayCompleted || busy}
+                >
+                  <Ionicons
+                    name={todayCompleted ? 'checkmark-circle' : 'checkmark-circle-outline'}
+                    size={20}
+                    color={todayCompleted ? '#FFFFFF' : theme.colors.forest}
+                  />
+                  <Text
                     style={[
-                      styles.dayCell,
-                      isDone
-                        ? styles.dayCellDone
-                        : isToday
-                        ? styles.dayCellToday
-                        : isMissed
-                        ? styles.dayCellMissed
-                        : styles.dayCellUpcoming,
+                      styles.limeCtaText,
+                      todayCompleted ? { color: '#FFFFFF' } : null,
                     ]}
                   >
-                    <Text
+                    {todayCompleted ? 'Recorded Today ✓' : "I've Saved Today's Amount"}
+                  </Text>
+                </Pressable>
+
+                {!todayCompleted ? (
+                  <Pressable
+                    style={styles.customAmountLink}
+                    onPress={() => {
+                      setCustomAmountText(pesewasToInputString(todayExpectedPesewas));
+                      setCustomError(null);
+                      setCustomModalOpen(true);
+                    }}
+                  >
+                    <Text style={styles.customAmountLinkText}>Saved a different amount ›</Text>
+                  </Pressable>
+                ) : null}
+              </>
+            ) : (
+              <View style={{ paddingVertical: 8 }}>
+                <Text style={styles.heroOverline}>Current Cycle Total</Text>
+                <Text style={styles.heroAmount}>
+                  {formatCurrency(totals.cycleTotalPesewas)}
+                </Text>
+              </View>
+            )}
+          </View>
+
+          {/* Scheduled for future */}
+          {!isArchived && isScheduledFuture && latestCycle ? (
+            <View style={[styles.bannerCard, theme.shadows.card]}>
+              <View style={styles.bannerHeader}>
+                <Ionicons name="calendar-outline" size={20} color={theme.colors.forest} />
+                <Text style={styles.bannerTitle}>
+                  Cycle {latestCycle.cycle_number} starts soon
+                </Text>
+              </View>
+              <Text style={styles.bannerText}>
+                Day 1 begins on {formatDisplayDate(latestCycle.start_date)} with{' '}
+                {formatCurrency(latestCycle.start_amount)}.
+              </Text>
+            </View>
+          ) : null}
+
+          {/* Manually Paused */}
+          {!isArchived && isPausedMidCycle && latestCycle ? (
+            <View style={[styles.bannerCard, theme.shadows.card]}>
+              <View style={styles.bannerHeader}>
+                <Ionicons name="pause-circle-outline" size={20} color={theme.colors.accent} />
+                <Text style={styles.bannerTitle}>Plan Paused</Text>
+              </View>
+              <Text style={styles.bannerText}>
+                {latestCycle.paused_at_day !== null
+                  ? `Paused on Day ${latestCycle.paused_at_day} of ${latestCycle.duration_days}. Resuming will continue directly from Day ${latestCycle.paused_at_day}.`
+                  : 'Paused before start date. No missed-day penalties or catch-up payments.'}
+              </Text>
+              <Pressable
+                style={styles.forestBtn}
+                onPress={handlePauseOrResume}
+                disabled={busy}
+              >
+                <Text style={styles.forestBtnText}>Resume Plan</Text>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {/* Cycle Completed */}
+          {!isArchived && isCycleComplete && latestCycle ? (
+            <View style={[styles.bannerCard, theme.shadows.card]}>
+              <View style={styles.bannerHeader}>
+                <Ionicons name="trophy-outline" size={20} color={theme.colors.accent} />
+                <Text style={styles.bannerTitle}>
+                  Cycle {latestCycle.cycle_number} Complete
+                </Text>
+              </View>
+              <Text style={styles.bannerText}>
+                Start Cycle {latestCycle.cycle_number + 1} whenever you&apos;re ready. It begins
+                fresh from {formatCurrency(plan.start_amount ?? 100)}.
+              </Text>
+              <View style={styles.bannerBtnRow}>
+                <Pressable
+                  style={[styles.forestBtn, { flex: 1 }]}
+                  onPress={() => handleStartNextCycle(tomorrowStr)}
+                  disabled={busy}
+                >
+                  <Text style={styles.forestBtnText}>Start Tomorrow</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.outlineBtn, { flex: 1 }]}
+                  onPress={() => {
+                    setNextCycleDateStr(toDateString());
+                    setShowNextCyclePicker(true);
+                  }}
+                  disabled={busy}
+                >
+                  <Text style={styles.outlineBtnText}>Pick a Date</Text>
+                </Pressable>
+              </View>
+
+              {showNextCyclePicker ? (
+                <View style={{ marginTop: 12 }}>
+                  <DateTimePicker
+                    value={dateStringToLocalDate(nextCycleDateStr)}
+                    mode="date"
+                    minimumDate={new Date()}
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={(_e, selectedDate) => {
+                      if (Platform.OS === 'android') {
+                        setShowNextCyclePicker(false);
+                        if (selectedDate) {
+                          handleStartNextCycle(toDateString(selectedDate));
+                        }
+                      } else if (selectedDate) {
+                        setNextCycleDateStr(toDateString(selectedDate));
+                      }
+                    }}
+                  />
+                  {Platform.OS === 'ios' ? (
+                    <Pressable
+                      style={[styles.forestBtn, { marginTop: 8 }]}
+                      onPress={() => handleStartNextCycle(nextCycleDateStr)}
+                    >
+                      <Text style={styles.forestBtnText}>
+                        Start on {formatDisplayDate(nextCycleDateStr)}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* 3 Bento Totals */}
+          <View style={styles.totalsGrid}>
+            <View style={[styles.totalBox, theme.shadows.card]}>
+              <Text style={styles.totalLabel}>Cycle Total</Text>
+              <Text style={styles.totalValue}>{formatCurrency(totals.cycleTotalPesewas)}</Text>
+            </View>
+            <View style={[styles.totalBox, theme.shadows.card]}>
+              <Text style={styles.totalLabel}>Lifetime</Text>
+              <Text style={styles.totalValue}>{formatCurrency(totals.lifetimeTotalPesewas)}</Text>
+            </View>
+            <View style={[styles.totalBox, styles.excessBox, theme.shadows.card]}>
+              <Text style={styles.totalLabel}>Excess</Text>
+              <Text style={[styles.totalValue, { color: theme.colors.accent }]}>
+                {formatCurrency(totals.lifetimeExcessPesewas)}
+              </Text>
+            </View>
+          </View>
+
+          {/* Day Grid Card */}
+          {latestCycle ? (
+            <View style={[styles.card, theme.shadows.card]}>
+              <View style={styles.cardHeaderRow}>
+                <Text style={styles.cardTitle}>
+                  Cycle {latestCycle.cycle_number} Schedule
+                </Text>
+                <Text style={styles.cardPctBadge}>{completedPct}%</Text>
+              </View>
+
+              <View style={styles.cycleProgressTrack}>
+                <View style={[styles.cycleProgressFill, { width: `${completedPct}%` }]} />
+              </View>
+
+              <View style={styles.dayGrid}>
+                {daysState.map((d) => {
+                  const isDone = d.status === 'completed';
+                  const isMissed = d.status === 'missed';
+                  const isToday = d.status === 'today_pending';
+                  return (
+                    <View
+                      key={d.dayNumber}
                       style={[
-                        styles.dayCellNum,
-                        isDone ? { color: theme.colors.success } : null,
-                        isToday ? { color: theme.colors.primaryDark } : null,
+                        styles.dayCell,
+                        isDone
+                          ? styles.dayCellDone
+                          : isToday
+                          ? styles.dayCellToday
+                          : isMissed
+                          ? styles.dayCellMissed
+                          : styles.dayCellUpcoming,
                       ]}
                     >
-                      D{d.dayNumber} {isDone ? '✓' : isMissed ? '·' : ''}
-                    </Text>
-                    <Text
+                      <Text
+                        style={[
+                          styles.dayCellNum,
+                          isDone ? { color: theme.colors.success } : null,
+                          isToday ? { color: theme.colors.forest } : null,
+                        ]}
+                      >
+                        D{d.dayNumber} {isDone ? '✓' : ''}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.dayCellAmount,
+                          isMissed ? { color: theme.colors.missedText } : null,
+                        ]}
+                      >
+                        {formatCurrency(d.expectedPesewas)}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+              <Text style={styles.gridLegend}>
+                Missed days stay missed without debt or shifting future targets.
+              </Text>
+            </View>
+          ) : null}
+
+          {/* Actions Card */}
+          <View style={[styles.actionsCard, theme.shadows.card]}>
+            <Link href={`/plans/${plan.id}/history`} asChild>
+              <Pressable style={styles.actionRow}>
+                <View style={styles.actionLeft}>
+                  <View style={styles.actionIconCircle}>
+                    <Ionicons name="bar-chart-outline" size={18} color={theme.colors.forest} />
+                  </View>
+                  <Text style={styles.actionRowText}>Cycle History & Audit Records</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            </Link>
+
+            {!isArchived ? (
+              <>
+                {!isCycleComplete && plan.status === 'active' ? (
+                  <Pressable
+                    style={styles.actionRow}
+                    onPress={handlePauseOrResume}
+                    disabled={busy}
+                  >
+                    <View style={styles.actionLeft}>
+                      <View style={styles.actionIconCircle}>
+                        <Ionicons name="pause-outline" size={18} color={theme.colors.accent} />
+                      </View>
+                      <Text style={styles.actionRowText}>Pause Plan</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+                  </Pressable>
+                ) : null}
+
+                <Pressable style={styles.actionRow} onPress={openEditModal}>
+                  <View style={styles.actionLeft}>
+                    <View style={styles.actionIconCircle}>
+                      <Ionicons name="options-outline" size={18} color={theme.colors.forest} />
+                    </View>
+                    <Text style={styles.actionRowText}>Edit Plan Settings</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+                </Pressable>
+
+                <Pressable
+                  style={[styles.actionRow, styles.actionRowLast]}
+                  onPress={() => handleArchive(plan.id, plan.name)}
+                >
+                  <View style={styles.actionLeft}>
+                    <View
                       style={[
-                        styles.dayCellAmount,
-                        isMissed ? { color: theme.colors.missedText } : null,
+                        styles.actionIconCircle,
+                        { backgroundColor: theme.colors.dangerLight },
                       ]}
                     >
-                      {formatCurrency(d.expectedPesewas)}
+                      <Ionicons name="archive-outline" size={18} color={theme.colors.danger} />
+                    </View>
+                    <Text style={[styles.actionRowText, { color: theme.colors.danger }]}>
+                      Archive Plan
                     </Text>
                   </View>
-                );
-              })}
-            </View>
-            <Text style={styles.gridLegend}>
-              ✓ Completed · Missed days stay missed without debt or shifting your schedule.
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Actions */}
-        <View style={styles.actionsCard}>
-          <Link href={`/plans/${plan.id}/history`} asChild>
-            <Pressable style={styles.actionRow}>
-              <Text style={styles.actionRowText}>Cycle History & Contribution Records</Text>
-              <Text style={styles.chevron}>›</Text>
-            </Pressable>
-          </Link>
-
-          {!isArchived ? (
-            <>
-              {!isCycleComplete && plan.status === 'active' ? (
-                <Pressable style={styles.actionRow} onPress={handlePauseOrResume} disabled={busy}>
-                  <Text style={styles.actionRowText}>Pause Plan</Text>
-                  <Text style={styles.chevron}>›</Text>
+                  <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
                 </Pressable>
-              ) : null}
+              </>
+            ) : null}
+          </View>
 
-              <Pressable style={styles.actionRow} onPress={openEditModal}>
-                <Text style={styles.actionRowText}>Edit Plan Settings</Text>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-
-              <Pressable
-                style={[styles.actionRow, styles.actionRowLast]}
-                onPress={() => handleArchive(plan.id, plan.name)}
-              >
-                <Text style={[styles.actionRowText, { color: theme.colors.danger }]}>
-                  Archive Plan
-                </Text>
-                <Text style={styles.chevron}>›</Text>
-              </Pressable>
-            </>
-          ) : null}
-        </View>
-
-        <FooterNote />
+          <FooterNote />
+        </ScrollView>
 
         {/* Custom Amount Modal */}
         <Modal
@@ -733,11 +818,11 @@ export default function PlanDetailScreen() {
                   <Text style={styles.outlineBtnText}>Cancel</Text>
                 </Pressable>
                 <Pressable
-                  style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}
+                  style={[styles.forestBtn, { flex: 1, marginTop: 0 }]}
                   onPress={handleSaveCustomAmount}
                   disabled={busy}
                 >
-                  <Text style={styles.primaryBtnText}>Save</Text>
+                  <Text style={styles.forestBtnText}>Save</Text>
                 </Pressable>
               </View>
             </View>
@@ -756,6 +841,7 @@ export default function PlanDetailScreen() {
               <View style={styles.modalCard}>
                 <Text style={styles.modalTitle}>Edit Plan Settings</Text>
                 <View style={styles.noticeBox}>
+                  <Ionicons name="information-circle" size={18} color={theme.colors.accent} />
                   <Text style={styles.noticeText}>
                     Changes to starting amount, daily increase, or duration apply from the next
                     cycle. Your current and past cycles stay unchanged.
@@ -798,7 +884,7 @@ export default function PlanDetailScreen() {
                       if (v) await ensureNotificationPermission();
                       setEditReminderEnabled(v);
                     }}
-                    trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
+                    trackColor={{ false: theme.colors.border, true: theme.colors.emerald }}
                   />
                 </View>
 
@@ -830,7 +916,7 @@ export default function PlanDetailScreen() {
                   </>
                 ) : null}
 
-                <View style={[styles.modalBtnRow, { marginTop: 16 }]}>
+                <View style={[styles.modalBtnRow, { marginTop: 18 }]}>
                   <Pressable
                     style={[styles.outlineBtn, { flex: 1 }]}
                     onPress={() => setEditModalOpen(false)}
@@ -838,18 +924,18 @@ export default function PlanDetailScreen() {
                     <Text style={styles.outlineBtnText}>Cancel</Text>
                   </Pressable>
                   <Pressable
-                    style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}
+                    style={[styles.forestBtn, { flex: 1, marginTop: 0 }]}
                     onPress={handleSaveEdit}
                     disabled={busy}
                   >
-                    <Text style={styles.primaryBtnText}>Save</Text>
+                    <Text style={styles.forestBtnText}>Save</Text>
                   </Pressable>
                 </View>
               </View>
             </ScrollView>
           </View>
         </Modal>
-      </ScrollView>
+      </View>
     );
   }
 
@@ -860,118 +946,150 @@ export default function PlanDetailScreen() {
   const isFlexArchived = flex.plan.status === 'archived';
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.headerCard}>
-        <View style={styles.headerTopRow}>
-          <Text style={styles.planTitle}>{flex.plan.name}</Text>
-          <View
-            style={[
-              styles.statusPill,
-              isFlexArchived ? styles.pillMuted : styles.pillTeal,
-            ]}
-          >
-            <Text
-              style={[
-                styles.statusPillText,
-                isFlexArchived ? styles.pillTextMuted : styles.pillTextTeal,
-              ]}
-            >
-              {isFlexArchived ? 'Archived' : 'Flexible · Active'}
-            </Text>
+    <View style={styles.screen}>
+      <ScreenHeader
+        title={flex.plan.name}
+        subtitle={
+          flex.plan.suggested_amount !== null
+            ? `Flexible · Guide ${formatCurrency(flex.plan.suggested_amount)}`
+            : 'Flexible Savings · Unrestricted'
+        }
+        showBack
+      />
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={[styles.heroCard, theme.shadows.floating]}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroStatusPill}>
+              <View
+                style={[
+                  styles.heroStatusDot,
+                  {
+                    backgroundColor: isFlexArchived
+                      ? theme.colors.textMuted
+                      : theme.colors.lime,
+                  },
+                ]}
+              />
+              <Text style={styles.heroStatusText}>
+                {isFlexArchived ? 'Archived' : 'Active'}
+              </Text>
+            </View>
+            <Text style={styles.heroMetaRight}>No daily schedule</Text>
           </View>
+          <Text style={styles.heroOverline}>Accumulated Total</Text>
+          <Text style={styles.heroAmount}>{formatCurrency(flex.totalPesewas)}</Text>
         </View>
-        <Text style={styles.cycleMeta}>
-          {flex.plan.suggested_amount !== null
-            ? `Suggested guide: ${formatCurrency(flex.plan.suggested_amount)}`
-            : 'No schedule · Save any amount whenever you want'}
-        </Text>
-      </View>
 
-      <View style={styles.todayCard}>
-        <Text style={styles.todayDayLabel}>Accumulated Total</Text>
-        <Text style={styles.todayAmount}>{formatCurrency(flex.totalPesewas)}</Text>
-        <Text style={styles.todaySub}>Continuous total across all contributions</Text>
-      </View>
+        {!isFlexArchived ? (
+          <View style={[styles.card, theme.shadows.card]}>
+            <Text style={styles.cardTitle}>Record a Contribution</Text>
+            <AmountInput
+              label="Amount"
+              value={flexAmountText}
+              onChangeText={setFlexAmountText}
+              placeholder="0"
+            />
+            <Text style={styles.label}>Note (Optional)</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="e.g. Weekend pocket savings"
+              placeholderTextColor={theme.colors.textMuted}
+              value={flexNoteText}
+              onChangeText={setFlexNoteText}
+            />
+            <Pressable
+              style={[styles.forestBtn, { marginTop: 14 }, busy ? { opacity: 0.7 } : null]}
+              onPress={handleAddFlexibleContribution}
+              disabled={busy}
+            >
+              <Text style={styles.forestBtnText}>Record Savings</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-      {!isFlexArchived ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Record a Contribution</Text>
-          <AmountInput
-            label="Amount"
-            value={flexAmountText}
-            onChangeText={setFlexAmountText}
-            placeholder="0"
-          />
-          <Text style={styles.label}>Note (Optional)</Text>
-          <TextInput
-            style={styles.textInput}
-            placeholder="e.g. Weekend pocket savings"
-            placeholderTextColor={theme.colors.textMuted}
-            value={flexNoteText}
-            onChangeText={setFlexNoteText}
-          />
-          <Pressable
-            style={[styles.primaryBtn, busy ? styles.btnDisabled : null]}
-            onPress={handleAddFlexibleContribution}
-            disabled={busy}
-          >
-            <Text style={styles.primaryBtnText}>Record Savings</Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Contribution History</Text>
-        {flex.contributions.length === 0 ? (
-          <Text style={styles.emptyHistory}>No contributions recorded yet.</Text>
-        ) : (
-          flex.contributions.map((c) => {
-            const isReversed = c.reversed === 1;
-            return (
-              <View key={c.id} style={styles.historyRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.historyAmount, isReversed ? styles.reversedText : null]}>
-                    {formatCurrency(c.amount_pesewas)}
-                    {isReversed ? ' (Reversed)' : ''}
-                  </Text>
-                  <Text style={styles.historyMeta}>
-                    {new Date(c.recorded_at).toLocaleString()}
-                    {c.note ? ` · ${c.note}` : ''}
-                  </Text>
-                </View>
-                {!isReversed && !isFlexArchived ? (
-                  <Pressable
-                    style={styles.reverseBtn}
-                    onPress={() => confirmReverse(c)}
+        <View style={[styles.card, theme.shadows.card]}>
+          <Text style={styles.cardTitle}>Contribution History</Text>
+          {flex.contributions.length === 0 ? (
+            <Text style={styles.emptyHistory}>No contributions recorded yet.</Text>
+          ) : (
+            flex.contributions.map((c, idx) => {
+              const isReversed = c.reversed === 1;
+              const isLast = idx === flex.contributions.length - 1;
+              return (
+                <View
+                  key={c.id}
+                  style={[styles.historyRow, isLast ? { borderBottomWidth: 0 } : null]}
+                >
+                  <View
+                    style={[
+                      styles.historyIcon,
+                      {
+                        backgroundColor: isReversed
+                          ? theme.colors.dangerLight
+                          : theme.colors.limeSoft,
+                      },
+                    ]}
                   >
-                    <Text style={styles.reverseBtnText}>Reverse</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })
-        )}
-      </View>
-
-      {!isFlexArchived ? (
-        <View style={styles.actionsCard}>
-          <Pressable style={styles.actionRow} onPress={openEditModal}>
-            <Text style={styles.actionRowText}>Edit Plan</Text>
-            <Text style={styles.chevron}>›</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.actionRow, styles.actionRowLast]}
-            onPress={() => handleArchive(flex.plan.id, flex.plan.name)}
-          >
-            <Text style={[styles.actionRowText, { color: theme.colors.danger }]}>
-              Archive Plan
-            </Text>
-            <Text style={styles.chevron}>›</Text>
-          </Pressable>
+                    <Ionicons
+                      name={isReversed ? 'arrow-undo-outline' : 'wallet-outline'}
+                      size={18}
+                      color={isReversed ? theme.colors.danger : theme.colors.forest}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.historyAmount, isReversed ? styles.reversedText : null]}>
+                      {formatCurrency(c.amount_pesewas)}
+                      {isReversed ? ' (Reversed)' : ''}
+                    </Text>
+                    <Text style={styles.historyMeta}>
+                      {new Date(c.recorded_at).toLocaleString()}
+                      {c.note ? ` · ${c.note}` : ''}
+                    </Text>
+                  </View>
+                  {!isReversed && !isFlexArchived ? (
+                    <Pressable style={styles.reverseBtn} onPress={() => confirmReverse(c)}>
+                      <Text style={styles.reverseBtnText}>Reverse</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              );
+            })
+          )}
         </View>
-      ) : null}
 
-      <FooterNote />
+        {!isFlexArchived ? (
+          <View style={[styles.actionsCard, theme.shadows.card]}>
+            <Pressable style={styles.actionRow} onPress={openEditModal}>
+              <View style={styles.actionLeft}>
+                <View style={styles.actionIconCircle}>
+                  <Ionicons name="options-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <Text style={styles.actionRowText}>Edit Plan</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+            <Pressable
+              style={[styles.actionRow, styles.actionRowLast]}
+              onPress={() => handleArchive(flex.plan.id, flex.plan.name)}
+            >
+              <View style={styles.actionLeft}>
+                <View
+                  style={[styles.actionIconCircle, { backgroundColor: theme.colors.dangerLight }]}
+                >
+                  <Ionicons name="archive-outline" size={18} color={theme.colors.danger} />
+                </View>
+                <Text style={[styles.actionRowText, { color: theme.colors.danger }]}>
+                  Archive Plan
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        <FooterNote />
+      </ScrollView>
 
       {/* Edit Flexible Plan Modal */}
       <Modal
@@ -1004,17 +1122,17 @@ export default function PlanDetailScreen() {
                 <Text style={styles.outlineBtnText}>Cancel</Text>
               </Pressable>
               <Pressable
-                style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}
+                style={[styles.forestBtn, { flex: 1, marginTop: 0 }]}
                 onPress={handleSaveEdit}
                 disabled={busy}
               >
-                <Text style={styles.primaryBtnText}>Save</Text>
+                <Text style={styles.forestBtnText}>Save</Text>
               </Pressable>
             </View>
           </View>
         </View>
       </Modal>
-    </ScrollView>
+    </View>
   );
 }
 
@@ -1024,7 +1142,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   content: {
-    padding: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
   },
   centered: {
@@ -1036,136 +1154,144 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: theme.colors.textSecondary,
   },
-  headerCard: {
+  headerIconBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  heroCard: {
+    backgroundColor: theme.colors.forest,
+    borderRadius: 24,
+    padding: 20,
     marginBottom: theme.spacing.md,
   },
-  headerTopRow: {
+  heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
+    marginBottom: 14,
   },
-  planTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '800',
-    color: theme.colors.text,
-  },
-  cycleMeta: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-  },
-  statusPill: {
+  heroStatusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.forestMid,
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: theme.radius.full,
   },
-  pillTeal: { backgroundColor: theme.colors.primaryLight },
-  pillAmber: { backgroundColor: theme.colors.accentLight },
-  pillMuted: { backgroundColor: theme.colors.surfaceMuted },
-  statusPillText: { fontSize: 11, fontWeight: '700' },
-  pillTextTeal: { color: theme.colors.primaryDark },
-  pillTextAmber: { color: theme.colors.accent },
-  pillTextMuted: { color: theme.colors.textMuted },
-  todayCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.xl,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    alignItems: 'center',
-    marginBottom: theme.spacing.md,
+  heroStatusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
-  todayDayLabel: {
-    fontSize: 13,
+  heroStatusText: {
+    color: '#FFFFFF',
+    fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.primary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    marginBottom: 6,
   },
-  todayAmount: {
-    fontSize: 36,
-    fontWeight: '800',
-    color: theme.colors.text,
+  heroMetaRight: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  heroOverline: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 13,
+    fontWeight: '600',
     marginBottom: 4,
   },
-  todaySub: {
-    fontSize: 13,
-    color: theme.colors.textMuted,
-    marginBottom: theme.spacing.lg,
-  },
-  primaryBtn: {
-    width: '100%',
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.md,
-    height: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginTop: theme.spacing.sm,
-  },
-  primaryBtnDone: {
-    backgroundColor: theme.colors.success,
-  },
-  btnDisabled: {
-    opacity: 0.85,
-  },
-  primaryBtnText: {
+  heroAmount: {
     color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 38,
+    fontWeight: '800',
+    letterSpacing: -0.8,
   },
-  secondaryLinkBtn: {
-    marginTop: theme.spacing.md,
-    paddingVertical: 6,
+  limeCtaBtn: {
+    marginTop: 18,
+    height: 52,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.lime,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
-  secondaryLinkText: {
-    fontSize: 14,
+  emeraldDoneBtn: {
+    backgroundColor: theme.colors.emerald,
+  },
+  limeCtaText: {
+    fontSize: 15.5,
+    fontWeight: '800',
+    color: theme.colors.forest,
+  },
+  customAmountLink: {
+    marginTop: 12,
+    alignItems: 'center',
+    paddingVertical: 4,
+  },
+  customAmountLinkText: {
+    color: 'rgba(255,255,255,0.8)',
+    fontSize: 13.5,
     fontWeight: '600',
-    color: theme.colors.primary,
   },
   bannerCard: {
-    backgroundColor: theme.colors.accentLight,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 20,
+    padding: 18,
     borderWidth: 1,
     borderColor: '#FDE68A',
     marginBottom: theme.spacing.md,
+  },
+  bannerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
   },
   bannerTitle: {
     fontSize: 16,
     fontWeight: '800',
     color: theme.colors.text,
-    marginBottom: 4,
   },
   bannerText: {
-    fontSize: 13,
+    fontSize: 13.5,
     color: theme.colors.textSecondary,
     lineHeight: 19,
-    marginBottom: theme.spacing.sm,
+    marginBottom: 12,
   },
   bannerBtnRow: {
     flexDirection: 'row',
     gap: 10,
   },
+  forestBtn: {
+    height: 50,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.forest,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  forestBtnText: {
+    color: theme.colors.lime,
+    fontSize: 15,
+    fontWeight: '800',
+  },
   outlineBtn: {
-    height: 48,
-    borderRadius: theme.radius.md,
+    height: 50,
+    borderRadius: theme.radius.full,
     borderWidth: 1.5,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: theme.spacing.sm,
   },
   outlineBtnText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: theme.colors.text,
   },
@@ -1177,8 +1303,8 @@ const styles = StyleSheet.create({
   totalBox: {
     flex: 1,
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.md,
+    borderRadius: 18,
+    padding: 14,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
@@ -1187,27 +1313,56 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 11,
+    fontWeight: '600',
     color: theme.colors.textMuted,
     marginBottom: 4,
   },
   totalValue: {
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '800',
     color: theme.colors.text,
   },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    borderRadius: 22,
+    padding: 18,
     borderWidth: 1,
     borderColor: theme.colors.border,
     marginBottom: theme.spacing.md,
   },
+  cardHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: theme.colors.text,
-    marginBottom: theme.spacing.md,
+    marginBottom: 8,
+  },
+  cardPctBadge: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: theme.colors.forest,
+    backgroundColor: theme.colors.limeSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: theme.radius.full,
+    overflow: 'hidden',
+  },
+  cycleProgressTrack: {
+    height: 8,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radius.full,
+    overflow: 'hidden',
+    marginBottom: 14,
+  },
+  cycleProgressFill: {
+    height: '100%',
+    backgroundColor: theme.colors.lime,
+    borderRadius: theme.radius.full,
   },
   dayGrid: {
     flexDirection: 'row',
@@ -1217,23 +1372,23 @@ const styles = StyleSheet.create({
   dayCell: {
     width: '18%',
     minWidth: 56,
-    borderRadius: theme.radius.sm,
-    paddingVertical: 8,
+    borderRadius: 12,
+    paddingVertical: 9,
     paddingHorizontal: 6,
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   dayCellDone: {
-    backgroundColor: theme.colors.successLight,
-    borderColor: '#86EFAC',
+    backgroundColor: theme.colors.limeSoft,
+    borderColor: theme.colors.lime,
   },
   dayCellToday: {
-    backgroundColor: theme.colors.primaryLight,
-    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.forest,
   },
   dayCellMissed: {
-    backgroundColor: theme.colors.missedBg,
-    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: 'transparent',
   },
   dayCellUpcoming: {
     backgroundColor: theme.colors.surface,
@@ -1247,17 +1402,17 @@ const styles = StyleSheet.create({
   },
   dayCellAmount: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
   },
   gridLegend: {
-    marginTop: theme.spacing.md,
+    marginTop: 14,
     fontSize: 12,
     color: theme.colors.textMuted,
   },
   actionsCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: theme.colors.border,
     overflow: 'hidden',
@@ -1266,7 +1421,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: theme.spacing.lg,
+    paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
@@ -1274,29 +1429,37 @@ const styles = StyleSheet.create({
   actionRowLast: {
     borderBottomWidth: 0,
   },
-  actionRowText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: theme.colors.text,
+  actionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  chevron: {
-    fontSize: 20,
-    color: theme.colors.textMuted,
+  actionIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.surfaceMuted,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  actionRowText: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: theme.colors.text,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.textSecondary,
     marginBottom: 6,
   },
   textInput: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.sm,
-    paddingHorizontal: theme.spacing.md,
-    height: 46,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
     fontSize: 15,
+    fontWeight: '600',
     color: theme.colors.text,
   },
   emptyHistory: {
@@ -1306,14 +1469,21 @@ const styles = StyleSheet.create({
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
-    gap: 10,
+    gap: 12,
+  },
+  historyIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   historyAmount: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
   },
   reversedText: {
@@ -1326,20 +1496,19 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   reverseBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.danger,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.dangerLight,
   },
   reverseBtnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: theme.colors.danger,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(13,43,29,0.48)',
     justifyContent: 'center',
     padding: theme.spacing.lg,
   },
@@ -1349,17 +1518,17 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.lg,
+    borderRadius: 24,
+    padding: 20,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '800',
     color: theme.colors.text,
     marginBottom: 6,
   },
   modalSubtitle: {
-    fontSize: 13,
+    fontSize: 13.5,
     color: theme.colors.textSecondary,
     lineHeight: 19,
     marginBottom: theme.spacing.md,
@@ -1369,13 +1538,17 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   noticeBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
     backgroundColor: theme.colors.accentLight,
-    borderRadius: theme.radius.sm,
-    padding: theme.spacing.sm,
-    marginBottom: theme.spacing.md,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
   },
   noticeText: {
-    fontSize: 12,
+    flex: 1,
+    fontSize: 12.5,
     color: theme.colors.textSecondary,
     lineHeight: 17,
   },
@@ -1383,25 +1556,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: theme.spacing.md,
+    marginTop: 14,
   },
   pickerBtn: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: theme.colors.surfaceMuted,
-    borderRadius: theme.radius.sm,
-    paddingHorizontal: 12,
-    height: 44,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 48,
     marginTop: 8,
   },
   pickerBtnText: {
     fontSize: 14,
+    fontWeight: '600',
     color: theme.colors.text,
   },
   pickerAction: {
     fontSize: 13,
     fontWeight: '700',
-    color: theme.colors.primary,
+    color: theme.colors.emerald,
   },
 });

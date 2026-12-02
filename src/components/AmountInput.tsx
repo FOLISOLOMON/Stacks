@@ -19,7 +19,9 @@ export function AmountInput({
     <View style={styles.wrapper}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <View style={[styles.inputRow, errorText ? styles.inputRowError : null]}>
-        <Text style={styles.prefix}>GH₵</Text>
+        <View style={styles.prefixBadge}>
+          <Text style={styles.prefix}>GH₵</Text>
+        </View>
         <TextInput
           keyboardType="decimal-pad"
           placeholderTextColor={theme.colors.textMuted}
@@ -41,44 +43,55 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.colors.text,
-    marginBottom: 6,
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.textSecondary,
+    marginBottom: 8,
+    letterSpacing: 0.2,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.sm,
-    paddingHorizontal: theme.spacing.md,
-    height: 48,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    height: 54,
   },
   inputRowError: {
     borderColor: theme.colors.danger,
+    backgroundColor: '#FFF5F5',
+  },
+  prefixBadge: {
+    backgroundColor: theme.colors.surface,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 9,
+    marginRight: 10,
   },
   prefix: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: theme.colors.textSecondary,
-    marginRight: 8,
+    fontSize: 14,
+    fontWeight: '800',
+    color: theme.colors.forest,
   },
   input: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 17,
+    fontWeight: '700',
     color: theme.colors.text,
     paddingVertical: 0,
   },
   helper: {
-    marginTop: 4,
+    marginTop: 6,
     fontSize: 12,
     color: theme.colors.textMuted,
+    lineHeight: 16,
   },
   error: {
-    marginTop: 4,
+    marginTop: 6,
     fontSize: 12,
+    fontWeight: '600',
     color: theme.colors.danger,
   },
 });

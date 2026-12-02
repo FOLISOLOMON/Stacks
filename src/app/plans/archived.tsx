@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { FooterNote } from '../../components/FooterNote';
+import { ScreenHeader } from '../../components/ScreenHeader';
 import { listPlanSummaries, type PlanSummary } from '../../db';
 import { formatCurrency } from '../../domain';
 import { theme } from '../../theme';
@@ -34,44 +36,55 @@ export default function ArchivedPlansScreen() {
   );
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.subtitle}>
-        Archived plans are read-only. All historical records and totals are preserved.
-      </Text>
+    <View style={styles.screen}>
+      <ScreenHeader
+        title="Archived Plans"
+        subtitle="Read-only historical records preserved"
+        showBack
+      />
 
-      {loading ? (
-        <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loader} />
-      ) : summaries.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>No archived plans</Text>
-          <Text style={styles.emptyText}>
-            When you archive a savings plan, it appears here for future reference.
-          </Text>
-        </View>
-      ) : (
-        summaries.map((item) => (
-          <Pressable
-            key={item.plan.id}
-            style={({ pressed }) => [styles.card, pressed ? styles.cardPressed : null]}
-            onPress={() => router.push(`/plans/${item.plan.id}`)}
-          >
-            <View style={styles.cardHeader}>
-              <Text style={styles.planName}>{item.plan.name}</Text>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>
-                  {item.plan.type === 'increasing' ? 'Increasing · Archived' : 'Flexible · Archived'}
-                </Text>
-              </View>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {loading ? (
+          <ActivityIndicator size="large" color={theme.colors.forest} style={styles.loader} />
+        ) : summaries.length === 0 ? (
+          <View style={[styles.emptyBox, theme.shadows.card]}>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons name="archive-outline" size={26} color={theme.colors.textMuted} />
             </View>
-            <Text style={styles.totalText}>
-              Total saved: {formatCurrency(item.lifetimeTotalPesewas)}
+            <Text style={styles.emptyTitle}>No archived plans</Text>
+            <Text style={styles.emptyText}>
+              When you archive a savings plan, it appears here for future reference.
             </Text>
-          </Pressable>
-        ))
-      )}
+          </View>
+        ) : (
+          summaries.map((item) => (
+            <Pressable
+              key={item.plan.id}
+              style={({ pressed }) => [
+                styles.card,
+                theme.shadows.card,
+                pressed ? styles.pressed : null,
+              ]}
+              onPress={() => router.push(`/plans/${item.plan.id}`)}
+            >
+              <View style={styles.cardHeader}>
+                <Text style={styles.planName}>{item.plan.name}</Text>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>
+                    {item.plan.type === 'increasing' ? 'Increasing · Archived' : 'Flexible · Archived'}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.totalText}>
+                Total saved: {formatCurrency(item.lifetimeTotalPesewas)}
+              </Text>
+            </Pressable>
+          ))
+        )}
 
-      <FooterNote />
-    </ScrollView>
+        <FooterNote />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -81,25 +94,21 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   content: {
-    padding: theme.spacing.lg,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    marginBottom: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
+    paddingBottom: theme.spacing.xxl,
   },
   loader: {
     marginTop: 48,
   },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    borderRadius: 20,
+    padding: 18,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    marginBottom: theme.spacing.md,
+    marginBottom: 12,
   },
-  cardPressed: {
+  pressed: {
     opacity: 0.85,
   },
   cardHeader: {
@@ -112,7 +121,7 @@ const styles = StyleSheet.create({
   planName: {
     flex: 1,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
   },
   badge: {
@@ -123,31 +132,40 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     color: theme.colors.textMuted,
   },
   totalText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontWeight: '700',
     color: theme.colors.textSecondary,
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
+    borderRadius: 24,
     padding: theme.spacing.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: 'center',
     marginTop: theme.spacing.md,
   },
+  emptyIconCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: theme.colors.surfaceMuted,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
     marginBottom: 6,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: theme.colors.textSecondary,
     textAlign: 'center',
   },

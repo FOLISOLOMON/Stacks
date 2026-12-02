@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Link, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -10,11 +11,12 @@ import {
   View,
 } from 'react-native';
 import { FooterNote } from '../../components/FooterNote';
+import { ScreenHeader } from '../../components/ScreenHeader';
 import { listGoals, type GoalWithProgress } from '../../db';
 import { formatCurrency } from '../../domain';
 import { theme } from '../../theme';
 
-export default function GoalsListScreen() {
+export default function GoalsTabScreen() {
   const router = useRouter();
   const [items, setItems] = useState<GoalWithProgress[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,6 +40,26 @@ export default function GoalsListScreen() {
 
   return (
     <View style={styles.screen}>
+      <ScreenHeader
+        title="Goals"
+        subtitle="Independent targets tracked separately"
+        rightSlot={
+          <>
+            <Link href="/goals/archived" asChild>
+              <Pressable style={styles.archivedPill}>
+                <Text style={styles.archivedPillText}>Archived</Text>
+              </Pressable>
+            </Link>
+            <Pressable
+              style={({ pressed }) => [styles.addCircleBtn, pressed ? styles.pressed : null]}
+              onPress={() => router.push('/goals/new')}
+            >
+              <Ionicons name="add" size={22} color={theme.colors.lime} />
+            </Pressable>
+          </>
+        }
+      />
+
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -49,22 +71,15 @@ export default function GoalsListScreen() {
             }}
           />
         }
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topRow}>
-          <Text style={styles.subtitle}>
-            Goals are independent from your savings plans.
-          </Text>
-          <Link href="/goals/archived" asChild>
-            <Pressable style={styles.archivedLink}>
-              <Text style={styles.archivedLinkText}>Archived</Text>
-            </Pressable>
-          </Link>
-        </View>
-
         {loading ? (
-          <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loader} />
+          <ActivityIndicator size="large" color={theme.colors.forest} style={styles.loader} />
         ) : items.length === 0 ? (
-          <View style={styles.emptyBox}>
+          <View style={[styles.emptyBox, theme.shadows.card]}>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons name="flag-outline" size={26} color={theme.colors.forest} />
+            </View>
             <Text style={styles.emptyTitle}>No active goals</Text>
             <Text style={styles.emptyText}>
               Create a Goal to track progress toward a laptop, phone, emergency fund, or any target.
@@ -79,11 +94,35 @@ export default function GoalsListScreen() {
             return (
               <Pressable
                 key={goal.id}
-                style={({ pressed }) => [styles.card, pressed ? styles.cardPressed : null]}
+                style={({ pressed }) => [
+                  styles.card,
+                  theme.shadows.card,
+                  pressed ? styles.pressed : null,
+                ]}
                 onPress={() => router.push(`/goals/${goal.id}`)}
               >
                 <View style={styles.cardHeader}>
-                  <Text style={styles.goalName}>{goal.name}</Text>
+                  <View style={styles.titleRow}>
+                    <View
+                      style={[
+                        styles.iconCircle,
+                        {
+                          backgroundColor: progress.achieved
+                            ? theme.colors.successLight
+                            : theme.colors.limeSoft,
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={progress.achieved ? 'checkmark-done' : 'flag'}
+                        size={18}
+                        color={progress.achieved ? theme.colors.success : theme.colors.forest}
+                      />
+                    </View>
+                    <Text style={styles.goalName} numberOfLines={1}>
+                      {goal.name}
+                    </Text>
+                  </View>
                   <View
                     style={[
                       styles.badge,
@@ -96,7 +135,9 @@ export default function GoalsListScreen() {
                         progress.achieved ? styles.badgeTextAchieved : styles.badgeTextActive,
                       ]}
                     >
-                      {progress.achieved ? `Achieved (${progress.percent}%)` : `${progress.percent}%`}
+                      {progress.achieved
+                        ? `Achieved · ${progress.percent}%`
+                        : `${progress.percent}%`}
                     </Text>
                   </View>
                 </View>
@@ -109,19 +150,31 @@ export default function GoalsListScreen() {
                         width: barWidth,
                         backgroundColor: progress.achieved
                           ? theme.colors.success
-                          : theme.colors.primary,
+                          : theme.colors.lime,
                       },
                     ]}
                   />
                 </View>
 
                 <View style={styles.metricsRow}>
-                  <Text style={styles.metricText}>
-                    Recorded: <Text style={styles.metricBold}>{formatCurrency(progress.recordedPesewas)}</Text>
-                  </Text>
-                  <Text style={styles.metricText}>
-                    Target: <Text style={styles.metricBold}>{formatCurrency(progress.targetPesewas)}</Text>
-                  </Text>
+                  <View>
+                    <Text style={styles.metricLabel}>Recorded</Text>
+                    <Text style={styles.metricValue}>
+                      {formatCurrency(progress.recordedPesewas)}
+                    </Text>
+                  </View>
+                  <View>
+                    <Text style={styles.metricLabel}>Remaining</Text>
+                    <Text style={styles.metricValue}>
+                      {formatCurrency(progress.remainingPesewas)}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.metricLabel}>Target</Text>
+                    <Text style={styles.metricValue}>
+                      {formatCurrency(progress.targetPesewas)}
+                    </Text>
+                  </View>
                 </View>
               </Pressable>
             );
@@ -130,13 +183,6 @@ export default function GoalsListScreen() {
 
         <FooterNote />
       </ScrollView>
-
-      <Pressable
-        style={({ pressed }) => [styles.fab, pressed ? styles.fabPressed : null]}
-        onPress={() => router.push('/goals/new')}
-      >
-        <Text style={styles.fabText}>+ New Goal</Text>
-      </Pressable>
     </View>
   );
 }
@@ -146,89 +192,99 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.bg,
   },
-  content: {
-    padding: theme.spacing.lg,
-    paddingBottom: 96,
-  },
-  topRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: theme.spacing.md,
-  },
-  subtitle: {
-    flex: 1,
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    marginRight: 12,
-  },
-  archivedLink: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  archivedPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     borderRadius: theme.radius.full,
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
-  archivedLinkText: {
-    fontSize: 13,
-    fontWeight: '600',
+  archivedPillText: {
+    fontSize: 12.5,
+    fontWeight: '700',
     color: theme.colors.textSecondary,
+  },
+  addCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: theme.colors.forest,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  content: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: 116,
   },
   loader: {
     marginTop: 48,
   },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    borderRadius: 22,
+    padding: 18,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    marginBottom: theme.spacing.md,
-  },
-  cardPressed: {
-    opacity: 0.85,
+    marginBottom: 14,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
-    marginBottom: theme.spacing.md,
+    marginBottom: 14,
+  },
+  titleRow: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  iconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   goalName: {
     flex: 1,
-    fontSize: 17,
-    fontWeight: '700',
+    fontSize: 16.5,
+    fontWeight: '800',
     color: theme.colors.text,
   },
   badge: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: theme.radius.full,
   },
   badgeActive: {
-    backgroundColor: theme.colors.primaryLight,
+    backgroundColor: theme.colors.limeSoft,
   },
   badgeAchieved: {
     backgroundColor: theme.colors.successLight,
   },
   badgeText: {
-    fontSize: 11,
+    fontSize: 11.5,
     fontWeight: '700',
   },
   badgeTextActive: {
-    color: theme.colors.primaryDark,
+    color: theme.colors.forest,
   },
   badgeTextAchieved: {
     color: theme.colors.success,
   },
   progressTrack: {
-    height: 10,
+    height: 11,
     backgroundColor: theme.colors.surfaceMuted,
     borderRadius: theme.radius.full,
     overflow: 'hidden',
-    marginBottom: theme.spacing.md,
+    marginBottom: 14,
   },
   progressFill: {
     height: '100%',
@@ -238,67 +294,56 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  metricText: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
+  metricLabel: {
+    fontSize: 11.5,
+    color: theme.colors.textMuted,
+    marginBottom: 2,
   },
-  metricBold: {
-    fontWeight: '700',
+  metricValue: {
+    fontSize: 14.5,
+    fontWeight: '800',
     color: theme.colors.text,
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
+    borderRadius: 24,
     padding: theme.spacing.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: 'center',
-    marginTop: theme.spacing.lg,
+    marginTop: theme.spacing.md,
+  },
+  emptyIconCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: theme.colors.limeSoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: theme.spacing.lg,
   },
   emptyButton: {
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.forest,
+    paddingHorizontal: 22,
+    paddingVertical: 13,
+    borderRadius: theme.radius.full,
   },
   emptyButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  fab: {
-    position: 'absolute',
-    right: theme.spacing.lg,
-    bottom: theme.spacing.xl,
-    backgroundColor: theme.colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    borderRadius: theme.radius.full,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-  },
-  fabPressed: {
-    opacity: 0.9,
-  },
-  fabText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
+    color: theme.colors.lime,
+    fontSize: 14.5,
+    fontWeight: '800',
   },
 });

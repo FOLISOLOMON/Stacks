@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -9,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { FooterNote } from '../../components/FooterNote';
+import { ScreenHeader } from '../../components/ScreenHeader';
 import { listGoals, type GoalWithProgress } from '../../db';
 import { formatCurrency } from '../../domain';
 import { theme } from '../../theme';
@@ -34,43 +36,54 @@ export default function ArchivedGoalsScreen() {
   );
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.subtitle}>
-        Archived goals are read-only. All recorded contributions are preserved.
-      </Text>
+    <View style={styles.screen}>
+      <ScreenHeader
+        title="Archived Goals"
+        subtitle="Read-only historical goal records"
+        showBack
+      />
 
-      {loading ? (
-        <ActivityIndicator size="large" color={theme.colors.primary} style={styles.loader} />
-      ) : items.length === 0 ? (
-        <View style={styles.emptyBox}>
-          <Text style={styles.emptyTitle}>No archived goals</Text>
-          <Text style={styles.emptyText}>
-            Archived goals appear here once retired from active tracking.
-          </Text>
-        </View>
-      ) : (
-        items.map(({ goal, progress }) => (
-          <Pressable
-            key={goal.id}
-            style={({ pressed }) => [styles.card, pressed ? styles.pressed : null]}
-            onPress={() => router.push(`/goals/${goal.id}`)}
-          >
-            <View style={styles.cardHeader}>
-              <Text style={styles.goalName}>{goal.name}</Text>
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>Archived · {progress.percent}%</Text>
-              </View>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {loading ? (
+          <ActivityIndicator size="large" color={theme.colors.forest} style={styles.loader} />
+        ) : items.length === 0 ? (
+          <View style={[styles.emptyBox, theme.shadows.card]}>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons name="archive-outline" size={26} color={theme.colors.textMuted} />
             </View>
-            <Text style={styles.meta}>
-              Recorded {formatCurrency(progress.recordedPesewas)} of{' '}
-              {formatCurrency(progress.targetPesewas)}
+            <Text style={styles.emptyTitle}>No archived goals</Text>
+            <Text style={styles.emptyText}>
+              Archived goals appear here once retired from active tracking.
             </Text>
-          </Pressable>
-        ))
-      )}
+          </View>
+        ) : (
+          items.map(({ goal, progress }) => (
+            <Pressable
+              key={goal.id}
+              style={({ pressed }) => [
+                styles.card,
+                theme.shadows.card,
+                pressed ? styles.pressed : null,
+              ]}
+              onPress={() => router.push(`/goals/${goal.id}`)}
+            >
+              <View style={styles.cardHeader}>
+                <Text style={styles.goalName}>{goal.name}</Text>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>Archived · {progress.percent}%</Text>
+                </View>
+              </View>
+              <Text style={styles.meta}>
+                Recorded {formatCurrency(progress.recordedPesewas)} of{' '}
+                {formatCurrency(progress.targetPesewas)}
+              </Text>
+            </Pressable>
+          ))
+        )}
 
-      <FooterNote />
-    </ScrollView>
+        <FooterNote />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -80,23 +93,19 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   content: {
-    padding: theme.spacing.lg,
-  },
-  subtitle: {
-    fontSize: 13,
-    color: theme.colors.textSecondary,
-    marginBottom: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
+    paddingBottom: theme.spacing.xxl,
   },
   loader: {
     marginTop: 48,
   },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    borderRadius: 20,
+    padding: 18,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    marginBottom: theme.spacing.md,
+    marginBottom: 12,
   },
   pressed: {
     opacity: 0.85,
@@ -111,7 +120,7 @@ const styles = StyleSheet.create({
   goalName: {
     flex: 1,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
   },
   badge: {
@@ -122,30 +131,40 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     color: theme.colors.textMuted,
   },
   meta: {
     fontSize: 14,
+    fontWeight: '600',
     color: theme.colors.textSecondary,
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
+    borderRadius: 24,
     padding: theme.spacing.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
     alignItems: 'center',
     marginTop: theme.spacing.md,
   },
+  emptyIconCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: theme.colors.surfaceMuted,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
     marginBottom: 6,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: 13.5,
     color: theme.colors.textSecondary,
     textAlign: 'center',
   },

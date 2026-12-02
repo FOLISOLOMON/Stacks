@@ -1,4 +1,5 @@
-import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,6 +14,7 @@ import {
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
 import { FooterNote } from '../../components/FooterNote';
+import { ScreenHeader } from '../../components/ScreenHeader';
 import {
   archiveGoal,
   getGoalDetail,
@@ -32,7 +34,6 @@ import { theme } from '../../theme';
 export default function GoalDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const navigation = useNavigation();
 
   const [detail, setDetail] = useState<GoalDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,13 +50,10 @@ export default function GoalDetailScreen() {
     try {
       const data = await getGoalDetail(id);
       setDetail(data);
-      if (data) {
-        navigation.setOptions({ title: data.goal.name });
-      }
     } finally {
       setLoading(false);
     }
-  }, [id, navigation]);
+  }, [id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -169,16 +167,22 @@ export default function GoalDetailScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={styles.screen}>
+        <ScreenHeader title="Goal Details" showBack />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={theme.colors.forest} />
+        </View>
       </View>
     );
   }
 
   if (!detail) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.emptyText}>Goal not found.</Text>
+      <View style={styles.screen}>
+        <ScreenHeader title="Goal Details" showBack />
+        <View style={styles.centered}>
+          <Text style={styles.emptyText}>Goal not found.</Text>
+        </View>
       </View>
     );
   }
@@ -188,145 +192,172 @@ export default function GoalDetailScreen() {
   const barWidth = `${Math.min(100, progress.percent)}%` as const;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.card}>
-        <View style={styles.headerRow}>
-          <Text style={styles.goalTitle}>{goal.name}</Text>
-          <View
-            style={[
-              styles.badge,
-              isArchived
-                ? styles.badgeMuted
-                : progress.achieved
-                ? styles.badgeAchieved
-                : styles.badgeActive,
-            ]}
-          >
-            <Text
-              style={[
-                styles.badgeText,
-                isArchived
-                  ? styles.badgeTextMuted
+    <View style={styles.screen}>
+      <ScreenHeader
+        title={goal.name}
+        subtitle={`Target ${formatCurrency(progress.targetPesewas)}`}
+        showBack
+      />
+
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Deep Forest Hero Card */}
+        <View style={[styles.heroCard, theme.shadows.floating]}>
+          <View style={styles.heroTopRow}>
+            <View style={styles.heroBadge}>
+              <View
+                style={[
+                  styles.heroDot,
+                  {
+                    backgroundColor: isArchived
+                      ? theme.colors.textMuted
+                      : progress.achieved
+                      ? theme.colors.lime
+                      : theme.colors.lime,
+                  },
+                ]}
+              />
+              <Text style={styles.heroBadgeText}>
+                {isArchived
+                  ? 'Archived'
                   : progress.achieved
-                  ? styles.badgeTextAchieved
-                  : styles.badgeTextActive,
-              ]}
+                  ? `Achieved · ${progress.percent}%`
+                  : `${progress.percent}% Complete`}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={styles.heroOverline}>Total Recorded</Text>
+          <Text style={styles.heroAmount}>{formatCurrency(progress.recordedPesewas)}</Text>
+
+          <View style={styles.heroTrack}>
+            <View style={[styles.heroFill, { width: barWidth }]} />
+          </View>
+
+          <View style={styles.heroStatsRow}>
+            <View>
+              <Text style={styles.heroStatLabel}>Remaining</Text>
+              <Text style={styles.heroStatValue}>
+                {formatCurrency(progress.remainingPesewas)}
+              </Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.heroStatLabel}>Target</Text>
+              <Text style={styles.heroStatValue}>
+                {formatCurrency(progress.targetPesewas)}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {!isArchived ? (
+          <View style={[styles.card, theme.shadows.card]}>
+            <Text style={styles.cardTitle}>Record Towards This Goal</Text>
+            <AmountInput
+              label="Amount"
+              value={amountText}
+              onChangeText={setAmountText}
+              placeholder="0"
+            />
+            <Text style={styles.label}>Note (Optional)</Text>
+            <TextInput
+              style={styles.textInput}
+              placeholder="e.g. Monthly savings set-aside"
+              placeholderTextColor={theme.colors.textMuted}
+              value={noteText}
+              onChangeText={setNoteText}
+            />
+            <Pressable
+              style={[styles.forestBtn, { marginTop: 14 }, busy ? { opacity: 0.7 } : null]}
+              onPress={handleAddContribution}
+              disabled={busy}
             >
-              {isArchived
-                ? 'Archived'
-                : progress.achieved
-                ? `Achieved · ${progress.percent}%`
-                : `${progress.percent}%`}
-            </Text>
+              <Text style={styles.forestBtnText}>Record Contribution</Text>
+            </Pressable>
           </View>
-        </View>
+        ) : null}
 
-        <View style={styles.progressTrack}>
-          <View
-            style={[
-              styles.progressFill,
-              {
-                width: barWidth,
-                backgroundColor: progress.achieved
-                  ? theme.colors.success
-                  : theme.colors.primary,
-              },
-            ]}
-          />
-        </View>
-
-        <View style={styles.statsGrid}>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>Recorded</Text>
-            <Text style={styles.statValue}>{formatCurrency(progress.recordedPesewas)}</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>Remaining</Text>
-            <Text style={styles.statValue}>{formatCurrency(progress.remainingPesewas)}</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>Target</Text>
-            <Text style={styles.statValue}>{formatCurrency(progress.targetPesewas)}</Text>
-          </View>
-        </View>
-      </View>
-
-      {!isArchived ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Record Towards This Goal</Text>
-          <AmountInput
-            label="Amount"
-            value={amountText}
-            onChangeText={setAmountText}
-            placeholder="0"
-          />
-          <Text style={styles.label}>Note (Optional)</Text>
-          <TextInput
-            style={styles.textInput}
-            placeholder="e.g. Monthly savings transfer"
-            placeholderTextColor={theme.colors.textMuted}
-            value={noteText}
-            onChangeText={setNoteText}
-          />
-          <Pressable
-            style={[styles.primaryBtn, busy ? styles.btnDisabled : null]}
-            onPress={handleAddContribution}
-            disabled={busy}
-          >
-            <Text style={styles.primaryBtnText}>Record Contribution</Text>
-          </Pressable>
-        </View>
-      ) : null}
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Contribution History</Text>
-        {contributions.length === 0 ? (
-          <Text style={styles.emptyHistory}>No contributions recorded yet.</Text>
-        ) : (
-          contributions.map((c) => {
-            const isReversed = c.reversed === 1;
-            return (
-              <View key={c.id} style={styles.historyRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.historyAmount, isReversed ? styles.reversedText : null]}>
-                    {formatCurrency(c.amount_pesewas)}
-                    {isReversed ? ' (Reversed)' : ''}
-                  </Text>
-                  <Text style={styles.historyMeta}>
-                    {new Date(c.recorded_at).toLocaleString()}
-                    {c.note ? ` · ${c.note}` : ''}
-                  </Text>
+        <View style={[styles.card, theme.shadows.card]}>
+          <Text style={styles.cardTitle}>Contribution History</Text>
+          {contributions.length === 0 ? (
+            <Text style={styles.emptyHistory}>No contributions recorded yet.</Text>
+          ) : (
+            contributions.map((c, idx) => {
+              const isReversed = c.reversed === 1;
+              const isLast = idx === contributions.length - 1;
+              return (
+                <View
+                  key={c.id}
+                  style={[styles.historyRow, isLast ? { borderBottomWidth: 0 } : null]}
+                >
+                  <View
+                    style={[
+                      styles.historyIcon,
+                      {
+                        backgroundColor: isReversed
+                          ? theme.colors.dangerLight
+                          : theme.colors.limeSoft,
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={isReversed ? 'arrow-undo-outline' : 'flag-outline'}
+                      size={18}
+                      color={isReversed ? theme.colors.danger : theme.colors.forest}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.historyAmount, isReversed ? styles.reversedText : null]}>
+                      {formatCurrency(c.amount_pesewas)}
+                      {isReversed ? ' (Reversed)' : ''}
+                    </Text>
+                    <Text style={styles.historyMeta}>
+                      {new Date(c.recorded_at).toLocaleString()}
+                      {c.note ? ` · ${c.note}` : ''}
+                    </Text>
+                  </View>
+                  {!isReversed && !isArchived ? (
+                    <Pressable style={styles.reverseBtn} onPress={() => handleReverse(c)}>
+                      <Text style={styles.reverseBtnText}>Reverse</Text>
+                    </Pressable>
+                  ) : null}
                 </View>
-                {!isReversed && !isArchived ? (
-                  <Pressable style={styles.reverseBtn} onPress={() => handleReverse(c)}>
-                    <Text style={styles.reverseBtnText}>Reverse</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })
-        )}
-      </View>
-
-      {!isArchived ? (
-        <View style={styles.actionsCard}>
-          <Pressable style={styles.actionRow} onPress={openEdit}>
-            <Text style={styles.actionRowText}>Edit Goal</Text>
-            <Text style={styles.chevron}>›</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.actionRow, styles.actionRowLast]}
-            onPress={handleArchive}
-          >
-            <Text style={[styles.actionRowText, { color: theme.colors.danger }]}>
-              Archive Goal
-            </Text>
-            <Text style={styles.chevron}>›</Text>
-          </Pressable>
+              );
+            })
+          )}
         </View>
-      ) : null}
 
-      <FooterNote />
+        {!isArchived ? (
+          <View style={[styles.actionsCard, theme.shadows.card]}>
+            <Pressable style={styles.actionRow} onPress={openEdit}>
+              <View style={styles.actionLeft}>
+                <View style={styles.actionIconCircle}>
+                  <Ionicons name="options-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <Text style={styles.actionRowText}>Edit Goal</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+            <Pressable
+              style={[styles.actionRow, styles.actionRowLast]}
+              onPress={handleArchive}
+            >
+              <View style={styles.actionLeft}>
+                <View
+                  style={[styles.actionIconCircle, { backgroundColor: theme.colors.dangerLight }]}
+                >
+                  <Ionicons name="archive-outline" size={18} color={theme.colors.danger} />
+                </View>
+                <Text style={[styles.actionRowText, { color: theme.colors.danger }]}>
+                  Archive Goal
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          </View>
+        ) : null}
+
+        <FooterNote />
+      </ScrollView>
 
       <Modal
         visible={editModalOpen}
@@ -357,17 +388,17 @@ export default function GoalDetailScreen() {
                 <Text style={styles.outlineBtnText}>Cancel</Text>
               </Pressable>
               <Pressable
-                style={[styles.primaryBtn, { flex: 1, marginTop: 0 }]}
+                style={[styles.forestBtn, { flex: 1, marginTop: 0 }]}
                 onPress={handleSaveEdit}
                 disabled={busy}
               >
-                <Text style={styles.primaryBtnText}>Save</Text>
+                <Text style={styles.forestBtnText}>Save</Text>
               </Pressable>
             </View>
           </View>
         </View>
       </Modal>
-    </ScrollView>
+    </View>
   );
 }
 
@@ -377,7 +408,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   content: {
-    padding: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.lg,
     paddingBottom: theme.spacing.xxl,
   },
   centered: {
@@ -389,107 +420,115 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: theme.colors.textSecondary,
   },
+  heroCard: {
+    backgroundColor: theme.colors.forest,
+    borderRadius: 24,
+    padding: 20,
+    marginBottom: theme.spacing.md,
+  },
+  heroTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  heroBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.forestMid,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: theme.radius.full,
+  },
+  heroDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  heroBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  heroOverline: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 13,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  heroAmount: {
+    color: '#FFFFFF',
+    fontSize: 38,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+    marginBottom: 16,
+  },
+  heroTrack: {
+    height: 11,
+    backgroundColor: theme.colors.forestMid,
+    borderRadius: theme.radius.full,
+    overflow: 'hidden',
+    marginBottom: 14,
+  },
+  heroFill: {
+    height: '100%',
+    backgroundColor: theme.colors.lime,
+    borderRadius: theme.radius.full,
+  },
+  heroStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  heroStatLabel: {
+    color: 'rgba(255,255,255,0.68)',
+    fontSize: 11.5,
+    marginBottom: 2,
+  },
+  heroStatValue: {
+    color: '#FFFFFF',
+    fontSize: 15.5,
+    fontWeight: '800',
+  },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
-    padding: theme.spacing.lg,
+    borderRadius: 22,
+    padding: 18,
     borderWidth: 1,
     borderColor: theme.colors.border,
     marginBottom: theme.spacing.md,
   },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: theme.spacing.md,
-  },
-  goalTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '800',
-    color: theme.colors.text,
-  },
-  badge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: theme.radius.full,
-  },
-  badgeActive: { backgroundColor: theme.colors.primaryLight },
-  badgeAchieved: { backgroundColor: theme.colors.successLight },
-  badgeMuted: { backgroundColor: theme.colors.surfaceMuted },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-  badgeTextActive: { color: theme.colors.primaryDark },
-  badgeTextAchieved: { color: theme.colors.success },
-  badgeTextMuted: { color: theme.colors.textMuted },
-  progressTrack: {
-    height: 12,
-    backgroundColor: theme.colors.surfaceMuted,
-    borderRadius: theme.radius.full,
-    overflow: 'hidden',
-    marginBottom: theme.spacing.lg,
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: theme.radius.full,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  statBox: {
-    flex: 1,
-    backgroundColor: theme.colors.bg,
-    borderRadius: theme.radius.sm,
-    padding: theme.spacing.sm,
-  },
-  statLabel: {
-    fontSize: 11,
-    color: theme.colors.textMuted,
-    marginBottom: 2,
-  },
-  statValue: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: theme.colors.text,
-  },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '800',
     color: theme.colors.text,
-    marginBottom: theme.spacing.md,
+    marginBottom: 12,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: theme.colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+    color: theme.colors.textSecondary,
     marginBottom: 6,
   },
   textInput: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.radius.sm,
-    paddingHorizontal: theme.spacing.md,
-    height: 46,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 50,
     fontSize: 15,
+    fontWeight: '600',
     color: theme.colors.text,
   },
-  primaryBtn: {
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.radius.md,
-    height: 48,
+  forestBtn: {
+    backgroundColor: theme.colors.forest,
+    borderRadius: theme.radius.full,
+    height: 50,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: theme.spacing.md,
   },
-  btnDisabled: {
-    opacity: 0.6,
-  },
-  primaryBtnText: {
-    color: '#FFFFFF',
+  forestBtnText: {
+    color: theme.colors.lime,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '800',
   },
   emptyHistory: {
     fontSize: 14,
@@ -498,14 +537,21 @@ const styles = StyleSheet.create({
   historyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
-    gap: 10,
+    gap: 12,
+  },
+  historyIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   historyAmount: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '800',
     color: theme.colors.text,
   },
   reversedText: {
@@ -518,20 +564,19 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   reverseBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: theme.radius.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.danger,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.dangerLight,
   },
   reverseBtnText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: theme.colors.danger,
   },
   actionsCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.md,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: theme.colors.border,
     overflow: 'hidden',
@@ -540,7 +585,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: theme.spacing.lg,
+    paddingHorizontal: 16,
     paddingVertical: 14,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
@@ -548,28 +593,37 @@ const styles = StyleSheet.create({
   actionRowLast: {
     borderBottomWidth: 0,
   },
-  actionRowText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: theme.colors.text,
+  actionLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  chevron: {
-    fontSize: 20,
-    color: theme.colors.textMuted,
+  actionIconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: theme.colors.surfaceMuted,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  actionRowText: {
+    fontSize: 14.5,
+    fontWeight: '700',
+    color: theme.colors.text,
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(13,43,29,0.48)',
     justifyContent: 'center',
     padding: theme.spacing.lg,
   },
   modalCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.lg,
+    borderRadius: 24,
+    padding: 20,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: '800',
     color: theme.colors.text,
     marginBottom: theme.spacing.md,
@@ -580,8 +634,8 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.md,
   },
   outlineBtn: {
-    height: 48,
-    borderRadius: theme.radius.md,
+    height: 50,
+    borderRadius: theme.radius.full,
     borderWidth: 1.5,
     borderColor: theme.colors.border,
     backgroundColor: theme.colors.surface,
@@ -589,7 +643,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   outlineBtnText: {
-    fontSize: 15,
+    fontSize: 14.5,
     fontWeight: '700',
     color: theme.colors.text,
   },
