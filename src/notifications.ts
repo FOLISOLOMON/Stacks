@@ -1,0 +1,142 @@
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import { Platform } from 'react-native';
+import {
+  addDays,
+  currentDay,
+  expectedAmount,
+  formatCurrency,
+  isActiveContribution,
+  toDateString,
+} from './domain';
+import { getDb } from './db/client';
+import { listPlansForReminders, syncAllActivePlanCycles } from './db/repos/plansRepo';
+import type { Contribution } from './domain';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+export async function ensureNotificationPermission(): Promise<boolean> {
+  try {
+    if (Platform.OS === 'web') return false;
+
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync('stackz-reminders', {
+        name: 'Savings Reminders',
+        importance: AndroidImportance.DEFAULT,
+      });
+    }
+
+    const existing = await Notifications.getPermissionsAsync();
+    if (existing.granted) return true;
+
+    const requested = await Notifications.requestPermissionsAsync();
+    return requested.granted;
+  } catch {
+    return false;
+  }
+}
+
+function parseTimeHHMM(timeStr: string | null): { hour: number; minute: number } {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(timeStr ?? '');
+  if (!match) return { hour: 9, minute: 0 };
+  const hour = Math.min(23, Math.max(0, Number(match[1])));
+  const minute = Math.min(59, Math.max(0, Number(match[2])));
+  return { hour, minute };
+}
+
+/**
+ * Rebuilds local scheduled reminders for all active Increasing Savings plans
+ * that have reminders enabled.
+ * - Skips today if today's scheduled contribution is already recorded.
+ * - Never creates debt or catch-up notifications.
+ */
+export async function rescheduleAllReminders(): Promise<void> {
+  try {
+    if (Platform.OS === 'web') return;
+
+    const today = toDateString();
+    await syncAllActivePlanCycles(today);
+    await Notifications.cancelAllScheduledNotificationsAsync();
+
+    const plans = await listPlansForReminders();
+    if (plans.length === 0) return;
+
+    const perm = await Notifications.getPermissionsAsync();
+    if (!perm.granted) return;
+
+    const db = await getDb();
+    const now = new Date();
+
+    for (const { plan, latestCycle } of plans) {
+      if (!latestCycle) continue;
+      if (latestCycle.status === 'completed' || latestCycle.status === 'paused') continue;
+
+      const { hour, minute } = parseTimeHHMM(plan.reminder_time);
+
+      const cycleContribs = await db.getAllAsync<Contribution>(
+        `SELECT * FROM contributions
+         WHERE owner_type = 'plan' AND owner_id = ? AND cycle_id = ? AND deleted = 0`,
+        [plan.id, latestCycle.id]
+      );
+
+      // Schedule up to the next 7 upcoming days of the cycle
+      for (let offset = 0; offset < 7; offset++) {
+        const targetDateStr = addDays(today, offset);
+        const dayNum = currentDay(
+          {
+            ...latestCycle,
+            status:
+              latestCycle.status === 'scheduled' && targetDateStr >= latestCycle.start_date
+                ? 'active'
+                : latestCycle.status,
+          },
+          targetDateStr
+        );
+
+        if (dayNum === null || dayNum < 1 || dayNum > latestCycle.duration_days) {
+          continue;
+        }
+
+        const alreadyCompleted = cycleContribs.some(
+          (c) =>
+            c.day_number === dayNum &&
+            c.kind === 'scheduled' &&
+            isActiveContribution(c)
+        );
+        if (alreadyCompleted) continue;
+
+        const [y, m, d] = targetDateStr.split('-').map(Number);
+        const fireDate = new Date(y, m - 1, d, hour, minute, 0, 0);
+        if (fireDate.getTime() <= now.getTime()) continue;
+
+        const expected = expectedAmount(
+          latestCycle.start_amount,
+          latestCycle.daily_increase,
+          dayNum
+        );
+
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'STACKZ Reminder',
+            body: `Today's STACKZ amount for ${plan.name}: ${formatCurrency(expected)}`,
+            data: { planId: plan.id, dayNumber: dayNum },
+            ...(Platform.OS === 'android' ? { channelId: 'stackz-reminders' } : {}),
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.DATE,
+            date: fireDate,
+          },
+        });
+      }
+    }
+  } catch {
+    // Non-fatal on simulators or restricted environments
+  }
+}

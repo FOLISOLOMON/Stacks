@@ -1,0 +1,156 @@
+import { computeGoalProgress, formatCurrency, type Contribution, type Goal, type GoalProgress } from '../../domain';
+import { getDb } from '../client';
+import { generateId } from '../id';
+import { insertActivity } from './activityRepo';
+
+export interface GoalWithProgress {
+  goal: Goal;
+  progress: GoalProgress;
+}
+
+export interface GoalDetail {
+  goal: Goal;
+  progress: GoalProgress;
+  contributions: Contribution[];
+}
+
+export async function createGoal(input: {
+  name: string;
+  targetPesewas: number;
+}): Promise<Goal> {
+  const name = input.name.trim();
+  if (!name) throw new Error('Goal name is required.');
+  if (input.targetPesewas <= 0) throw new Error('Target amount must be greater than GH₵0.');
+
+  const db = await getDb();
+  const now = new Date().toISOString();
+  const id = generateId();
+
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `INSERT INTO goals (id, name, target_pesewas, status, archived_at, created_at, updated_at, deleted)
+       VALUES (?, ?, ?, 'active', NULL, ?, ?, 0)`,
+      [id, name, input.targetPesewas, now, now]
+    );
+
+    await insertActivity(db, {
+      type: 'goal_created',
+      refType: 'goal',
+      refId: id,
+      refName: name,
+      amountPesewas: input.targetPesewas,
+      message: `Created goal "${name}" (${formatCurrency(input.targetPesewas)} target)`,
+      at: now,
+    });
+  });
+
+  const created = await db.getFirstAsync<Goal>(`SELECT * FROM goals WHERE id = ?`, [id]);
+  if (!created) throw new Error('Failed to create goal.');
+  return created;
+}
+
+export async function listGoals(status: 'active' | 'archived' = 'active'): Promise<GoalWithProgress[]> {
+  const db = await getDb();
+  const goals = await db.getAllAsync<Goal>(
+    `SELECT * FROM goals WHERE status = ? AND deleted = 0 ORDER BY created_at DESC`,
+    [status]
+  );
+
+  if (goals.length === 0) return [];
+
+  const allContributions = await db.getAllAsync<Contribution>(
+    `SELECT * FROM contributions WHERE owner_type = 'goal' AND deleted = 0`
+  );
+
+  return goals.map((goal) => {
+    const goalContribs = allContributions.filter((c) => c.owner_id === goal.id);
+    return {
+      goal,
+      progress: computeGoalProgress(goal.target_pesewas, goalContribs),
+    };
+  });
+}
+
+export async function getGoalDetail(goalId: string): Promise<GoalDetail | null> {
+  const db = await getDb();
+  const goal = await db.getFirstAsync<Goal>(
+    `SELECT * FROM goals WHERE id = ? AND deleted = 0`,
+    [goalId]
+  );
+  if (!goal) return null;
+
+  const contributions = await db.getAllAsync<Contribution>(
+    `SELECT * FROM contributions
+     WHERE owner_type = 'goal' AND owner_id = ? AND deleted = 0 AND reversed_of IS NULL
+     ORDER BY recorded_at DESC, created_at DESC`,
+    [goalId]
+  );
+
+  return {
+    goal,
+    progress: computeGoalProgress(goal.target_pesewas, contributions),
+    contributions,
+  };
+}
+
+export async function updateGoal(
+  goalId: string,
+  input: { name: string; targetPesewas: number }
+): Promise<void> {
+  const name = input.name.trim();
+  if (!name) throw new Error('Goal name is required.');
+  if (input.targetPesewas <= 0) throw new Error('Target amount must be greater than GH₵0.');
+
+  const db = await getDb();
+  const existing = await db.getFirstAsync<Goal>(
+    `SELECT * FROM goals WHERE id = ? AND deleted = 0`,
+    [goalId]
+  );
+  if (!existing) throw new Error('Goal not found.');
+  if (existing.status === 'archived') throw new Error('Archived goals cannot be edited.');
+
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE goals SET name = ?, target_pesewas = ?, updated_at = ? WHERE id = ?`,
+      [name, input.targetPesewas, now, goalId]
+    );
+
+    await insertActivity(db, {
+      type: 'goal_updated',
+      refType: 'goal',
+      refId: goalId,
+      refName: name,
+      amountPesewas: input.targetPesewas,
+      message: `Updated goal "${name}" (target ${formatCurrency(input.targetPesewas)})`,
+      at: now,
+    });
+  });
+}
+
+export async function archiveGoal(goalId: string): Promise<void> {
+  const db = await getDb();
+  const existing = await db.getFirstAsync<Goal>(
+    `SELECT * FROM goals WHERE id = ? AND deleted = 0`,
+    [goalId]
+  );
+  if (!existing) throw new Error('Goal not found.');
+  if (existing.status === 'archived') return;
+
+  const now = new Date().toISOString();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE goals SET status = 'archived', archived_at = ?, updated_at = ? WHERE id = ?`,
+      [now, now, goalId]
+    );
+
+    await insertActivity(db, {
+      type: 'goal_archived',
+      refType: 'goal',
+      refId: goalId,
+      refName: existing.name,
+      message: `Archived goal "${existing.name}"`,
+      at: now,
+    });
+  });
+}
