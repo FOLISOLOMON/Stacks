@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AppButton } from '../../components/AppButton';
 import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listGoals, type GoalWithProgress } from '../../db';
@@ -84,9 +85,12 @@ export default function GoalsTabScreen() {
             <Text style={styles.emptyText}>
               Create a Goal to track progress toward a laptop, phone, emergency fund, or any target.
             </Text>
-            <Pressable style={styles.emptyButton} onPress={() => router.push('/goals/new')}>
-              <Text style={styles.emptyButtonText}>Create a Goal</Text>
-            </Pressable>
+            <AppButton
+              label="Create a Goal"
+              variant="primary"
+              size="md"
+              onPress={() => router.push('/goals/new')}
+            />
           </View>
         ) : (
           items.map(({ goal, progress }) => {
@@ -193,17 +197,17 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   archivedPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
+    height: 40,
+    paddingHorizontal: 14,
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    backgroundColor: '#EEF2EF',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   archivedPillText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: theme.colors.textSecondary,
+    color: theme.colors.forest,
   },
   addCircleBtn: {
     width: 40,
@@ -280,7 +284,7 @@ const styles = StyleSheet.create({
     color: theme.colors.success,
   },
   progressTrack: {
-    height: 11,
+    height: 8,
     backgroundColor: theme.colors.surfaceMuted,
     borderRadius: theme.radius.full,
     overflow: 'hidden',
@@ -306,7 +310,7 @@ const styles = StyleSheet.create({
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 24,
+    borderRadius: 22,
     padding: theme.spacing.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -334,16 +338,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: theme.spacing.lg,
-  },
-  emptyButton: {
-    backgroundColor: theme.colors.forest,
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: theme.radius.full,
-  },
-  emptyButtonText: {
-    color: theme.colors.lime,
-    fontSize: 14.5,
-    fontWeight: '800',
   },
 });

@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
     borderRadius: 14,
     paddingHorizontal: 12,
-    height: 54,
+    height: 52,
   },
   inputRowError: {
     borderColor: theme.colors.danger,

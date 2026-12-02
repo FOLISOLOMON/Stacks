@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
+import { AppButton } from '../../components/AppButton';
 import { CycleCalendarCard } from '../../components/CycleCalendarCard';
 import { FooterNote } from '../../components/FooterNote';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
@@ -509,30 +510,15 @@ export default function PlanDetailScreen() {
                 </Text>
                 <Text style={styles.heroAmount}>{formatCurrency(todayExpectedPesewas)}</Text>
 
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.limeCtaBtn,
-                    todayCompleted ? styles.emeraldDoneBtn : null,
-                    busy ? { opacity: 0.8 } : null,
-                    pressed ? { opacity: 0.9 } : null,
-                  ]}
+                <AppButton
+                  label={todayCompleted ? 'Recorded Today ✓' : "I've Saved Today's Amount"}
+                  variant={todayCompleted ? 'emerald' : 'lime'}
+                  size="lg"
+                  icon={todayCompleted ? 'checkmark-circle' : 'checkmark-circle-outline'}
                   onPress={handleSaveToday}
                   disabled={todayCompleted || busy}
-                >
-                  <Ionicons
-                    name={todayCompleted ? 'checkmark-circle' : 'checkmark-circle-outline'}
-                    size={20}
-                    color={todayCompleted ? '#FFFFFF' : theme.colors.forest}
-                  />
-                  <Text
-                    style={[
-                      styles.limeCtaText,
-                      todayCompleted ? { color: '#FFFFFF' } : null,
-                    ]}
-                  >
-                    {todayCompleted ? 'Recorded Today ✓' : "I've Saved Today's Amount"}
-                  </Text>
-                </Pressable>
+                  style={{ marginTop: 18 }}
+                />
 
                 {!todayCompleted ? (
                   <Pressable
@@ -585,13 +571,13 @@ export default function PlanDetailScreen() {
                   ? `Paused on Day ${latestCycle.paused_at_day} of ${latestCycle.duration_days}. Resuming will continue directly from Day ${latestCycle.paused_at_day}.`
                   : 'Paused before start date. No missed-day penalties or catch-up payments.'}
               </Text>
-              <Pressable
-                style={styles.forestBtn}
+              <AppButton
+                label="Resume Plan"
+                variant="primary"
+                size="md"
                 onPress={handlePauseOrResume}
                 disabled={busy}
-              >
-                <Text style={styles.forestBtnText}>Resume Plan</Text>
-              </Pressable>
+              />
             </View>
           ) : null}
 
@@ -609,23 +595,25 @@ export default function PlanDetailScreen() {
                 fresh from {formatCurrency(plan.start_amount ?? 100)}.
               </Text>
               <View style={styles.bannerBtnRow}>
-                <Pressable
-                  style={[styles.forestBtn, { flex: 1 }]}
+                <AppButton
+                  label="Start Tomorrow"
+                  variant="primary"
+                  size="md"
                   onPress={() => handleStartNextCycle(tomorrowStr)}
                   disabled={busy}
-                >
-                  <Text style={styles.forestBtnText}>Start Tomorrow</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.outlineBtn, { flex: 1 }]}
+                  style={{ flex: 1 }}
+                />
+                <AppButton
+                  label="Pick a Date"
+                  variant="outline"
+                  size="md"
                   onPress={() => {
                     setNextCycleDateStr(toDateString());
                     setShowNextCyclePicker(true);
                   }}
                   disabled={busy}
-                >
-                  <Text style={styles.outlineBtnText}>Pick a Date</Text>
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               </View>
 
               <PremiumCalendarModal
@@ -783,19 +771,21 @@ export default function PlanDetailScreen() {
                 errorText={customError}
               />
               <View style={styles.modalBtnRow}>
-                <Pressable
-                  style={[styles.outlineBtn, { flex: 1 }]}
+                <AppButton
+                  label="Cancel"
+                  variant="outline"
+                  size="md"
                   onPress={() => setCustomModalOpen(false)}
-                >
-                  <Text style={styles.outlineBtnText}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  style={[styles.forestBtn, { flex: 1, marginTop: 0 }]}
+                  style={{ flex: 1 }}
+                />
+                <AppButton
+                  label="Save"
+                  variant="primary"
+                  size="md"
                   onPress={handleSaveCustomAmount}
                   disabled={busy}
-                >
-                  <Text style={styles.forestBtnText}>Save</Text>
-                </Pressable>
+                  style={{ flex: 1 }}
+                />
               </View>
             </View>
           </View>
@@ -882,19 +872,21 @@ export default function PlanDetailScreen() {
                 ) : null}
 
                 <View style={[styles.modalBtnRow, { marginTop: 18 }]}>
-                  <Pressable
-                    style={[styles.outlineBtn, { flex: 1 }]}
+                  <AppButton
+                    label="Cancel"
+                    variant="outline"
+                    size="md"
                     onPress={() => setEditModalOpen(false)}
-                  >
-                    <Text style={styles.outlineBtnText}>Cancel</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.forestBtn, { flex: 1, marginTop: 0 }]}
+                    style={{ flex: 1 }}
+                  />
+                  <AppButton
+                    label="Save"
+                    variant="primary"
+                    size="md"
                     onPress={handleSaveEdit}
                     disabled={busy}
-                  >
-                    <Text style={styles.forestBtnText}>Save</Text>
-                  </Pressable>
+                    style={{ flex: 1 }}
+                  />
                 </View>
               </View>
             </ScrollView>
@@ -963,13 +955,14 @@ export default function PlanDetailScreen() {
               value={flexNoteText}
               onChangeText={setFlexNoteText}
             />
-            <Pressable
-              style={[styles.forestBtn, { marginTop: 14 }, busy ? { opacity: 0.7 } : null]}
+            <AppButton
+              label="Record Savings"
+              variant="primary"
+              size="lg"
               onPress={handleAddFlexibleContribution}
               disabled={busy}
-            >
-              <Text style={styles.forestBtnText}>Record Savings</Text>
-            </Pressable>
+              style={{ marginTop: 14 }}
+            />
           </View>
         ) : (
           <View style={[styles.actionsCard, theme.shadows.card]}>
@@ -1120,19 +1113,21 @@ export default function PlanDetailScreen() {
               placeholder="Blank for none"
             />
             <View style={styles.modalBtnRow}>
-              <Pressable
-                style={[styles.outlineBtn, { flex: 1 }]}
+              <AppButton
+                label="Cancel"
+                variant="outline"
+                size="md"
                 onPress={() => setEditModalOpen(false)}
-              >
-                <Text style={styles.outlineBtnText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.forestBtn, { flex: 1, marginTop: 0 }]}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label="Save"
+                variant="primary"
+                size="md"
                 onPress={handleSaveEdit}
                 disabled={busy}
-              >
-                <Text style={styles.forestBtnText}>Save</Text>
-              </Pressable>
+                style={{ flex: 1 }}
+              />
             </View>
           </View>
         </View>
@@ -1160,18 +1155,16 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   headerIconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EEF2EF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   heroCard: {
     backgroundColor: theme.colors.forest,
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 20,
     marginBottom: theme.spacing.md,
   },
@@ -1217,24 +1210,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.8,
   },
-  limeCtaBtn: {
-    marginTop: 18,
-    height: 52,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.lime,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  emeraldDoneBtn: {
-    backgroundColor: theme.colors.emerald,
-  },
-  limeCtaText: {
-    fontSize: 15.5,
-    fontWeight: '800',
-    color: theme.colors.forest,
-  },
   customAmountLink: {
     marginTop: 12,
     alignItems: 'center',
@@ -1247,7 +1222,7 @@ const styles = StyleSheet.create({
   },
   bannerCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 20,
+    borderRadius: 22,
     padding: 18,
     borderWidth: 1,
     borderColor: '#FDE68A',
@@ -1273,32 +1248,6 @@ const styles = StyleSheet.create({
   bannerBtnRow: {
     flexDirection: 'row',
     gap: 10,
-  },
-  forestBtn: {
-    height: 50,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.forest,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  forestBtnText: {
-    color: theme.colors.lime,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  outlineBtn: {
-    height: 50,
-    borderRadius: theme.radius.full,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  outlineBtnText: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: theme.colors.text,
   },
   totalsGrid: {
     flexDirection: 'row',
@@ -1388,7 +1337,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceMuted,
     borderRadius: 14,
     paddingHorizontal: 14,
-    height: 50,
+    height: 52,
     fontSize: 15,
     fontWeight: '600',
     color: theme.colors.text,
@@ -1449,7 +1398,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 20,
   },
   modalTitle: {
@@ -1496,7 +1445,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceMuted,
     borderRadius: 14,
     paddingHorizontal: 14,
-    height: 48,
+    height: 52,
     marginTop: 8,
   },
   pickerBtnText: {

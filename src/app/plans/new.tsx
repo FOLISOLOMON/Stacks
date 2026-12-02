@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
+import { AppButton } from '../../components/AppButton';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { PremiumTimeModal } from '../../components/PremiumTimeModal';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -392,15 +393,13 @@ export default function NewPlanScreen() {
           </View>
         ) : null}
 
-        <Pressable
-          style={[styles.submitBtn, submitting ? { opacity: 0.65 } : null]}
+        <AppButton
+          label={submitting ? 'Creating...' : 'Create Savings Plan'}
+          variant="primary"
+          size="lg"
           onPress={handleCreate}
           disabled={submitting}
-        >
-          <Text style={styles.submitBtnText}>
-            {submitting ? 'Creating...' : 'Create Savings Plan'}
-          </Text>
-        </Pressable>
+        />
       </ScrollView>
     </View>
   );
@@ -619,17 +618,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
     color: theme.colors.text,
-  },
-  submitBtn: {
-    backgroundColor: theme.colors.forest,
-    borderRadius: theme.radius.full,
-    height: 54,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  submitBtnText: {
-    color: theme.colors.lime,
-    fontSize: 16,
-    fontWeight: '800',
   },
 });

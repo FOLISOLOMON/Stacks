@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { addDays, formatDisplayDate, toDateString } from '../domain';
 import { theme } from '../theme';
+import { AppButton } from './AppButton';
 
 interface PremiumCalendarModalProps {
   visible: boolean;
@@ -285,18 +286,20 @@ function PremiumCalendarModalInner({
 
           {/* Footer Buttons */}
           <View style={styles.footerRow}>
-            <Pressable
-              style={({ pressed }) => [styles.cancelBtn, pressed ? { opacity: 0.8 } : null]}
+            <AppButton
+              label="Cancel"
+              variant="outline"
+              size="md"
               onPress={onClose}
-            >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              style={({ pressed }) => [styles.confirmBtn, pressed ? { opacity: 0.9 } : null]}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              label="Confirm"
+              variant="primary"
+              size="md"
               onPress={() => onConfirm(draftDate)}
-            >
-              <Text style={styles.confirmBtnText}>Confirm</Text>
-            </Pressable>
+              style={{ flex: 1.3 }}
+            />
           </View>
 
           {/* Subtle Bottom Handle */}
@@ -316,7 +319,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 28,
+    borderRadius: 26,
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 12,
@@ -475,33 +478,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 14,
-  },
-  cancelBtn: {
-    flex: 1,
-    height: 46,
-    borderRadius: theme.radius.full,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cancelBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  confirmBtn: {
-    flex: 1.3,
-    height: 46,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.forest,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  confirmBtnText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: theme.colors.lime,
   },
   bottomHandle: {
     width: 38,

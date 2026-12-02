@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
+import { AppButton } from '../../components/AppButton';
 import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import {
@@ -292,13 +293,14 @@ export default function GoalDetailScreen() {
               value={noteText}
               onChangeText={setNoteText}
             />
-            <Pressable
-              style={[styles.forestBtn, { marginTop: 14 }, busy ? { opacity: 0.7 } : null]}
+            <AppButton
+              label="Record Contribution"
+              variant="primary"
+              size="lg"
               onPress={handleAddContribution}
               disabled={busy}
-            >
-              <Text style={styles.forestBtnText}>Record Contribution</Text>
-            </Pressable>
+              style={{ marginTop: 14 }}
+            />
           </View>
         ) : (
           <View style={[styles.actionsCard, theme.shadows.card]}>
@@ -447,19 +449,21 @@ export default function GoalDetailScreen() {
               onChangeText={setEditTargetText}
             />
             <View style={styles.modalBtnRow}>
-              <Pressable
-                style={[styles.outlineBtn, { flex: 1 }]}
+              <AppButton
+                label="Cancel"
+                variant="outline"
+                size="md"
                 onPress={() => setEditModalOpen(false)}
-              >
-                <Text style={styles.outlineBtnText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.forestBtn, { flex: 1, marginTop: 0 }]}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label="Save"
+                variant="primary"
+                size="md"
                 onPress={handleSaveEdit}
                 disabled={busy}
-              >
-                <Text style={styles.forestBtnText}>Save</Text>
-              </Pressable>
+                style={{ flex: 1 }}
+              />
             </View>
           </View>
         </View>
@@ -488,7 +492,7 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: theme.colors.forest,
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 20,
     marginBottom: theme.spacing.md,
   },
@@ -530,7 +534,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   heroTrack: {
-    height: 11,
+    height: 10,
     backgroundColor: theme.colors.forestMid,
     borderRadius: theme.radius.full,
     overflow: 'hidden',
@@ -579,22 +583,10 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceMuted,
     borderRadius: 14,
     paddingHorizontal: 14,
-    height: 50,
+    height: 52,
     fontSize: 15,
     fontWeight: '600',
     color: theme.colors.text,
-  },
-  forestBtn: {
-    backgroundColor: theme.colors.forest,
-    borderRadius: theme.radius.full,
-    height: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  forestBtnText: {
-    color: theme.colors.lime,
-    fontSize: 15,
-    fontWeight: '800',
   },
   emptyHistory: {
     fontSize: 14,
@@ -685,7 +677,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 20,
   },
   modalTitle: {
@@ -698,19 +690,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: theme.spacing.md,
-  },
-  outlineBtn: {
-    height: 50,
-    borderRadius: theme.radius.full,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  outlineBtnText: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: theme.colors.text,
   },
 });

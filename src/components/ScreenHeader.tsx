@@ -31,7 +31,7 @@ export function ScreenHeader({
               onPress={() => router.back()}
               hitSlop={8}
             >
-              <Ionicons name="chevron-back" size={20} color={theme.colors.text} />
+              <Ionicons name="chevron-back" size={20} color={theme.colors.forest} />
             </Pressable>
           ) : null}
           <View style={styles.titleWrap}>
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    minHeight: 44,
+    minHeight: 42,
   },
   leftGroup: {
     flex: 1,
@@ -71,37 +71,35 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   backBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EEF2EF',
     justifyContent: 'center',
     alignItems: 'center',
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.78,
   },
   titleWrap: {
     flex: 1,
   },
   titleLarge: {
-    fontSize: 26,
+    fontSize: 21,
     fontWeight: '800',
     color: theme.colors.text,
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
   },
   titleCompact: {
-    fontSize: 19,
+    fontSize: 18.5,
     fontWeight: '800',
     color: theme.colors.text,
     letterSpacing: -0.3,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 12.5,
     color: theme.colors.textSecondary,
-    marginTop: 2,
+    marginTop: 1,
   },
   rightGroup: {
     flexDirection: 'row',

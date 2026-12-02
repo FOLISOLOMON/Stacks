@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from '../theme';
+import { AppButton } from './AppButton';
 
 interface PremiumTimeModalProps {
   visible: boolean;
@@ -56,10 +57,7 @@ function PremiumTimeModalInner({
   )} ${period}`;
 
   function stepHour(delta: number) {
-    setHour12((prev) => {
-      const next = ((prev - 1 + delta + 12) % 12) + 1;
-      return next;
-    });
+    setHour12((prev) => ((prev - 1 + delta + 12) % 12) + 1);
   }
 
   function stepMinute(delta: number) {
@@ -73,125 +71,131 @@ function PremiumTimeModalInner({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.overlay}>
         <View style={[styles.card, theme.shadows.floating]}>
-          <View style={styles.header}>
-            <View style={styles.headerTopRow}>
-              <Text style={styles.headerOverline}>Reminder Time</Text>
-              <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
-                <Ionicons name="close" size={18} color="rgba(255,255,255,0.8)" />
-              </Pressable>
+          {/* Airy Minimalist White Header (matches PremiumCalendarModal) */}
+          <View style={styles.headerRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.headerLabel}>Reminder Time · {current24}</Text>
+              <Text style={styles.headerTime}>{display12}</Text>
             </View>
-            <Text style={styles.headerTime}>{display12}</Text>
-            <Text style={styles.headerSub}>24-hour schedule: {current24}</Text>
+            <Pressable
+              onPress={onClose}
+              hitSlop={8}
+              style={({ pressed }) => [styles.closeBtn, pressed ? { opacity: 0.7 } : null]}
+            >
+              <Ionicons name="close" size={17} color={theme.colors.textSecondary} />
+            </Pressable>
           </View>
 
-          <View style={styles.body}>
-            <Text style={styles.sectionLabel}>Quick Presets</Text>
-            <View style={styles.presetsRow}>
-              {PRESETS.map((preset) => {
-                const active = current24 === preset.value;
-                return (
-                  <Pressable
-                    key={preset.value}
-                    style={[styles.presetPill, active ? styles.presetPillActive : null]}
-                    onPress={() => {
-                      const p = parse24Hour(preset.value);
-                      setHour12(p.hour12);
-                      setMinute(p.minute);
-                      setPeriod(p.period);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.presetText,
-                        active ? styles.presetTextActive : null,
-                      ]}
-                    >
-                      {preset.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            <View style={styles.stepperRow}>
-              {/* Hour */}
-              <View style={styles.stepperCol}>
-                <Text style={styles.stepperLabel}>Hour</Text>
-                <Pressable style={styles.stepBtn} onPress={() => stepHour(1)}>
-                  <Ionicons name="chevron-up" size={20} color={theme.colors.forest} />
-                </Pressable>
-                <View style={styles.stepValueBox}>
-                  <Text style={styles.stepValueText}>
-                    {String(hour12).padStart(2, '0')}
-                  </Text>
-                </View>
-                <Pressable style={styles.stepBtn} onPress={() => stepHour(-1)}>
-                  <Ionicons name="chevron-down" size={20} color={theme.colors.forest} />
-                </Pressable>
-              </View>
-
-              <Text style={styles.colon}>:</Text>
-
-              {/* Minute */}
-              <View style={styles.stepperCol}>
-                <Text style={styles.stepperLabel}>Min</Text>
-                <Pressable style={styles.stepBtn} onPress={() => stepMinute(5)}>
-                  <Ionicons name="chevron-up" size={20} color={theme.colors.forest} />
-                </Pressable>
-                <View style={styles.stepValueBox}>
-                  <Text style={styles.stepValueText}>
-                    {String(minute).padStart(2, '0')}
-                  </Text>
-                </View>
-                <Pressable style={styles.stepBtn} onPress={() => stepMinute(-5)}>
-                  <Ionicons name="chevron-down" size={20} color={theme.colors.forest} />
-                </Pressable>
-              </View>
-
-              {/* AM / PM */}
-              <View style={styles.periodCol}>
-                <Text style={styles.stepperLabel}>Period</Text>
+          <Text style={styles.sectionLabel}>Quick Presets</Text>
+          <View style={styles.presetsRow}>
+            {PRESETS.map((preset) => {
+              const active = current24 === preset.value;
+              return (
                 <Pressable
-                  style={[styles.periodBtn, period === 'AM' ? styles.periodBtnActive : null]}
-                  onPress={() => setPeriod('AM')}
+                  key={preset.value}
+                  style={[styles.presetPill, active ? styles.presetPillActive : null]}
+                  onPress={() => {
+                    const p = parse24Hour(preset.value);
+                    setHour12(p.hour12);
+                    setMinute(p.minute);
+                    setPeriod(p.period);
+                  }}
                 >
                   <Text
                     style={[
-                      styles.periodText,
-                      period === 'AM' ? styles.periodTextActive : null,
+                      styles.presetText,
+                      active ? styles.presetTextActive : null,
                     ]}
                   >
-                    AM
+                    {preset.label}
                   </Text>
                 </Pressable>
-                <Pressable
-                  style={[styles.periodBtn, period === 'PM' ? styles.periodBtnActive : null]}
-                  onPress={() => setPeriod('PM')}
-                >
-                  <Text
-                    style={[
-                      styles.periodText,
-                      period === 'PM' ? styles.periodTextActive : null,
-                    ]}
-                  >
-                    PM
-                  </Text>
-                </Pressable>
+              );
+            })}
+          </View>
+
+          <View style={styles.stepperRow}>
+            <View style={styles.stepperCol}>
+              <Text style={styles.stepperLabel}>Hour</Text>
+              <Pressable style={styles.stepBtn} onPress={() => stepHour(1)}>
+                <Ionicons name="chevron-up" size={20} color={theme.colors.forest} />
+              </Pressable>
+              <View style={styles.stepValueBox}>
+                <Text style={styles.stepValueText}>
+                  {String(hour12).padStart(2, '0')}
+                </Text>
               </View>
+              <Pressable style={styles.stepBtn} onPress={() => stepHour(-1)}>
+                <Ionicons name="chevron-down" size={20} color={theme.colors.forest} />
+              </Pressable>
             </View>
 
-            <View style={styles.footerRow}>
-              <Pressable style={styles.cancelBtn} onPress={onClose}>
-                <Text style={styles.cancelBtnText}>Cancel</Text>
+            <Text style={styles.colon}>:</Text>
+
+            <View style={styles.stepperCol}>
+              <Text style={styles.stepperLabel}>Min</Text>
+              <Pressable style={styles.stepBtn} onPress={() => stepMinute(5)}>
+                <Ionicons name="chevron-up" size={20} color={theme.colors.forest} />
+              </Pressable>
+              <View style={styles.stepValueBox}>
+                <Text style={styles.stepValueText}>
+                  {String(minute).padStart(2, '0')}
+                </Text>
+              </View>
+              <Pressable style={styles.stepBtn} onPress={() => stepMinute(-5)}>
+                <Ionicons name="chevron-down" size={20} color={theme.colors.forest} />
+              </Pressable>
+            </View>
+
+            <View style={styles.periodCol}>
+              <Text style={styles.stepperLabel}>Period</Text>
+              <Pressable
+                style={[styles.periodBtn, period === 'AM' ? styles.periodBtnActive : null]}
+                onPress={() => setPeriod('AM')}
+              >
+                <Text
+                  style={[
+                    styles.periodText,
+                    period === 'AM' ? styles.periodTextActive : null,
+                  ]}
+                >
+                  AM
+                </Text>
               </Pressable>
               <Pressable
-                style={styles.confirmBtn}
-                onPress={() => onConfirm(current24)}
+                style={[styles.periodBtn, period === 'PM' ? styles.periodBtnActive : null]}
+                onPress={() => setPeriod('PM')}
               >
-                <Text style={styles.confirmBtnText}>Set Time</Text>
+                <Text
+                  style={[
+                    styles.periodText,
+                    period === 'PM' ? styles.periodTextActive : null,
+                  ]}
+                >
+                  PM
+                </Text>
               </Pressable>
             </View>
           </View>
+
+          <View style={styles.footerRow}>
+            <AppButton
+              label="Cancel"
+              variant="outline"
+              size="md"
+              onPress={onClose}
+              style={{ flex: 1 }}
+            />
+            <AppButton
+              label="Set Time"
+              variant="primary"
+              size="md"
+              onPress={() => onConfirm(current24)}
+              style={{ flex: 1.3 }}
+            />
+          </View>
+
+          <View style={styles.bottomHandle} />
         </View>
       </View>
     </Modal>
@@ -201,70 +205,55 @@ function PremiumTimeModalInner({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(13,43,29,0.52)',
+    backgroundColor: 'rgba(13,43,29,0.45)',
     justifyContent: 'center',
     padding: 18,
   },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 28,
-    overflow: 'hidden',
-  },
-  header: {
-    backgroundColor: theme.colors.forest,
+    borderRadius: 26,
     paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 16,
+    paddingTop: 20,
+    paddingBottom: 12,
   },
-  headerTopRow: {
+  headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 6,
+    marginBottom: 16,
+    gap: 10,
   },
-  headerOverline: {
+  headerLabel: {
     fontSize: 11.5,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.68)',
-  },
-  closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: theme.colors.forestMid,
-    justifyContent: 'center',
-    alignItems: 'center',
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+    marginBottom: 2,
   },
   headerTime: {
-    fontSize: 30,
+    fontSize: 24,
     fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
+    color: theme.colors.forest,
+    letterSpacing: -0.4,
   },
-  headerSub: {
-    fontSize: 12.5,
-    fontWeight: '600',
-    color: theme.colors.lime,
-    marginTop: 2,
-  },
-  body: {
-    padding: 18,
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: theme.colors.surfaceMuted,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   sectionLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: theme.colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    color: theme.colors.textSecondary,
     marginBottom: 8,
   },
   presetsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 18,
+    marginBottom: 16,
   },
   presetPill: {
     paddingHorizontal: 11,
@@ -358,33 +347,14 @@ const styles = StyleSheet.create({
   footerRow: {
     flexDirection: 'row',
     gap: 10,
-    marginTop: 18,
+    marginTop: 16,
   },
-  cancelBtn: {
-    flex: 1,
-    height: 48,
-    borderRadius: theme.radius.full,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  cancelBtnText: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  confirmBtn: {
-    flex: 1.4,
-    height: 48,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.forest,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  confirmBtnText: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    color: theme.colors.lime,
+  bottomHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E5E7EB',
+    alignSelf: 'center',
+    marginTop: 12,
   },
 });

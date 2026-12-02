@@ -556,6 +556,7 @@ export default function DashboardScreen() {
           onPress={() => setRemindersModalOpen(false)}
         >
           <View style={styles.quickSheet}>
+            <View style={styles.sheetHandle} />
             <Text style={styles.quickSheetTitle}>Today&apos;s Reminders</Text>
             <Text style={styles.quickSheetSub}>
               {pendingTodayPlans.length > 0
@@ -618,6 +619,7 @@ export default function DashboardScreen() {
           onPress={() => setQuickMenuOpen(false)}
         >
           <View style={styles.quickSheet}>
+            <View style={styles.sheetHandle} />
             <Text style={styles.quickSheetTitle}>Start Something New</Text>
             <Text style={styles.quickSheetSub}>
               Each plan and goal stays completely independent.
@@ -725,9 +727,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   circleIconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: '#EEF2EF',
     justifyContent: 'center',
     alignItems: 'center',
@@ -738,8 +740,8 @@ const styles = StyleSheet.create({
   },
   notifDot: {
     position: 'absolute',
-    top: 10,
-    right: 11,
+    top: 9,
+    right: 10,
     width: 7.5,
     height: 7.5,
     borderRadius: 4,
@@ -801,7 +803,7 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: theme.colors.forest,
-    borderRadius: 22,
+    borderRadius: 26,
     padding: 18,
     marginBottom: theme.spacing.md,
   },
@@ -918,8 +920,8 @@ const styles = StyleSheet.create({
   bentoCard: {
     flex: 1,
     backgroundColor: theme.colors.surface,
-    borderRadius: 20,
-    padding: 14,
+    borderRadius: 22,
+    padding: 15,
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
@@ -959,7 +961,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 15.5,
+    fontSize: 15,
     fontWeight: '800',
     color: theme.colors.text,
     letterSpacing: -0.2,
@@ -976,7 +978,7 @@ const styles = StyleSheet.create({
   },
   txCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 20,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: theme.colors.border,
     overflow: 'hidden',
@@ -1032,7 +1034,7 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 20,
+    borderRadius: 22,
     padding: theme.spacing.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -1067,8 +1069,18 @@ const styles = StyleSheet.create({
   },
   quickSheet: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 24,
-    padding: 20,
+    borderRadius: 26,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 20,
+    marginBottom: 14,
+  },
+  sheetHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E5E7EB',
+    alignSelf: 'center',
     marginBottom: 14,
   },
   quickSheetTitle: {

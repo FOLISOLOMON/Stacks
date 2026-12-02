@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: theme.colors.forest,
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 20,
     marginBottom: theme.spacing.md,
   },

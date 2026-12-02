@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { AppButton } from '../components/AppButton';
 import { FooterNote } from '../components/FooterNote';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { getProfile, listGoals, listPlanSummaries, updateProfile } from '../db';
@@ -264,19 +265,21 @@ export default function ProfileScreen() {
               autoFocus
             />
             <View style={styles.modalBtnRow}>
-              <Pressable
-                style={[styles.outlineBtn, { flex: 1 }]}
+              <AppButton
+                label="Cancel"
+                variant="outline"
+                size="md"
                 onPress={() => setEditModalOpen(false)}
-              >
-                <Text style={styles.outlineBtnText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.forestBtn, { flex: 1 }]}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label={saving ? 'Saving...' : 'Save'}
+                variant="primary"
+                size="md"
                 onPress={handleSaveName}
                 disabled={saving}
-              >
-                <Text style={styles.forestBtnText}>{saving ? 'Saving...' : 'Save'}</Text>
-              </Pressable>
+                style={{ flex: 1 }}
+              />
             </View>
           </View>
         </View>
@@ -301,7 +304,7 @@ const styles = StyleSheet.create({
   },
   heroCard: {
     backgroundColor: theme.colors.forest,
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 20,
     marginBottom: theme.spacing.lg,
   },
@@ -362,11 +365,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   sectionTitle: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '800',
-    color: theme.colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
+    color: theme.colors.text,
+    letterSpacing: -0.2,
     marginBottom: 8,
   },
   card: {
@@ -451,7 +453,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 24,
+    borderRadius: 26,
     padding: 20,
   },
   modalTitle: {
@@ -469,7 +471,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surfaceMuted,
     borderRadius: 14,
     paddingHorizontal: 14,
-    height: 50,
+    height: 52,
     fontSize: 15.5,
     fontWeight: '600',
     color: theme.colors.text,
@@ -478,31 +480,5 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 16,
-  },
-  outlineBtn: {
-    height: 48,
-    borderRadius: theme.radius.full,
-    borderWidth: 1.5,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  outlineBtnText: {
-    fontSize: 14.5,
-    fontWeight: '700',
-    color: theme.colors.text,
-  },
-  forestBtn: {
-    height: 48,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.forest,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  forestBtnText: {
-    fontSize: 14.5,
-    fontWeight: '800',
-    color: theme.colors.lime,
   },
 });

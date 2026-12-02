@@ -373,7 +373,7 @@ export function CycleCalendarCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 24,
+    borderRadius: 22,
     paddingHorizontal: 18,
     paddingTop: 18,
     paddingBottom: 12,
@@ -403,7 +403,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressTrack: {
-    height: 6,
+    height: 8,
     backgroundColor: theme.colors.surfaceMuted,
     borderRadius: theme.radius.full,
     overflow: 'hidden',

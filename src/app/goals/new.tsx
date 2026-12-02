@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
+import { AppButton } from '../../components/AppButton';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { createGoal } from '../../db';
 import { parseCurrencyToPesewas } from '../../domain';
@@ -87,15 +87,13 @@ export default function NewGoalScreen() {
           />
         </View>
 
-        <Pressable
-          style={[styles.submitBtn, submitting ? { opacity: 0.65 } : null]}
+        <AppButton
+          label={submitting ? 'Creating...' : 'Create Goal'}
+          variant="primary"
+          size="lg"
           onPress={handleCreate}
           disabled={submitting}
-        >
-          <Text style={styles.submitBtnText}>
-            {submitting ? 'Creating...' : 'Create Goal'}
-          </Text>
-        </Pressable>
+        />
       </ScrollView>
     </View>
   );
@@ -169,17 +167,5 @@ const styles = StyleSheet.create({
     fontSize: 15.5,
     fontWeight: '600',
     color: theme.colors.text,
-  },
-  submitBtn: {
-    backgroundColor: theme.colors.forest,
-    borderRadius: theme.radius.full,
-    height: 54,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  submitBtnText: {
-    color: theme.colors.lime,
-    fontSize: 16,
-    fontWeight: '800',
   },
 });

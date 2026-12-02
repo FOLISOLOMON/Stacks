@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AppButton } from '../../components/AppButton';
 import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listPlanSummaries, type PlanSummary } from '../../db';
@@ -155,12 +156,12 @@ export default function PlansTabScreen() {
             <Text style={styles.emptyText}>
               Create an Increasing Savings challenge or a Flexible Savings plan to begin recording.
             </Text>
-            <Pressable
-              style={styles.emptyButton}
+            <AppButton
+              label="Create Savings Plan"
+              variant="primary"
+              size="md"
               onPress={() => router.push('/plans/new')}
-            >
-              <Text style={styles.emptyButtonText}>Create Savings Plan</Text>
-            </Pressable>
+            />
           </View>
         ) : (
           filtered.map((item) => {
@@ -303,17 +304,17 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bg,
   },
   archivedPill: {
-    paddingHorizontal: 13,
-    paddingVertical: 8,
+    height: 40,
+    paddingHorizontal: 14,
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
+    backgroundColor: '#EEF2EF',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   archivedPillText: {
     fontSize: 12.5,
     fontWeight: '700',
-    color: theme.colors.textSecondary,
+    color: theme.colors.forest,
   },
   addCircleBtn: {
     width: 40,
@@ -436,7 +437,7 @@ const styles = StyleSheet.create({
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 24,
+    borderRadius: 22,
     padding: theme.spacing.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
@@ -464,16 +465,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: theme.spacing.lg,
-  },
-  emptyButton: {
-    backgroundColor: theme.colors.forest,
-    paddingHorizontal: 22,
-    paddingVertical: 13,
-    borderRadius: theme.radius.full,
-  },
-  emptyButtonText: {
-    color: theme.colors.lime,
-    fontSize: 14.5,
-    fontWeight: '800',
   },
 });

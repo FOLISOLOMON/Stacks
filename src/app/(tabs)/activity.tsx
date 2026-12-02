@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,
-    borderRadius: 24,
+    borderRadius: 22,
     padding: theme.spacing.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
