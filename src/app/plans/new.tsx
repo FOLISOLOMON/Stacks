@@ -1,10 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,11 +12,12 @@ import {
   View,
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
+import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
+import { PremiumTimeModal } from '../../components/PremiumTimeModal';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { createFlexiblePlan, createIncreasingPlan } from '../../db';
 import {
   buildSchedule,
-  dateStringToLocalDate,
   formatCurrency,
   formatDisplayDate,
   MAX_CYCLE_DURATION_DAYS,
@@ -68,13 +67,6 @@ export default function NewPlanScreen() {
     () => schedulePreview.reduce((sum, item) => sum + item.expectedPesewas, 0),
     [schedulePreview]
   );
-
-  const reminderDateObj = useMemo(() => {
-    const [h, m] = reminderTime.split(':').map(Number);
-    const d = new Date();
-    d.setHours(Number.isFinite(h) ? h : 9, Number.isFinite(m) ? m : 0, 0, 0);
-    return d;
-  }, [reminderTime]);
 
   async function handleToggleReminder(nextVal: boolean) {
     if (nextVal) {
@@ -300,27 +292,23 @@ export default function NewPlanScreen() {
                 <Text style={styles.label}>Cycle Start Date (Day 1)</Text>
                 <Pressable
                   style={styles.softInputRow}
-                  onPress={() => setShowDatePicker((prev) => !prev)}
+                  onPress={() => setShowDatePicker(true)}
                 >
                   <Ionicons name="calendar-outline" size={18} color={theme.colors.textSecondary} />
                   <Text style={styles.pickerButtonText}>{formatDisplayDate(startDateStr)}</Text>
                   <Text style={styles.pickerAction}>Change</Text>
                 </Pressable>
-                {showDatePicker ? (
-                  <DateTimePicker
-                    value={dateStringToLocalDate(startDateStr)}
-                    mode="date"
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={(_event, selectedDate) => {
-                      if (Platform.OS === 'android') {
-                        setShowDatePicker(false);
-                      }
-                      if (selectedDate) {
-                        setStartDateStr(toDateString(selectedDate));
-                      }
-                    }}
-                  />
-                ) : null}
+                <PremiumCalendarModal
+                  visible={showDatePicker}
+                  value={startDateStr}
+                  title="Cycle Start Date (Day 1)"
+                  highlightDays={durationValid ? parsedDuration : undefined}
+                  onConfirm={(selectedDateStr) => {
+                    setStartDateStr(selectedDateStr);
+                    setShowDatePicker(false);
+                  }}
+                  onClose={() => setShowDatePicker(false)}
+                />
               </View>
 
               <View style={styles.reminderBox}>
@@ -343,7 +331,7 @@ export default function NewPlanScreen() {
                     <Text style={styles.timeLabel}>Reminder time</Text>
                     <Pressable
                       style={styles.timePill}
-                      onPress={() => setShowTimePicker((prev) => !prev)}
+                      onPress={() => setShowTimePicker(true)}
                     >
                       <Ionicons name="alarm-outline" size={15} color={theme.colors.forest} />
                       <Text style={styles.timePillText}>{reminderTime}</Text>
@@ -351,24 +339,15 @@ export default function NewPlanScreen() {
                   </View>
                 ) : null}
 
-                {reminderEnabled && showTimePicker ? (
-                  <DateTimePicker
-                    value={reminderDateObj}
-                    mode="time"
-                    is24Hour
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={(_event, selectedTime) => {
-                      if (Platform.OS === 'android') {
-                        setShowTimePicker(false);
-                      }
-                      if (selectedTime) {
-                        const hh = String(selectedTime.getHours()).padStart(2, '0');
-                        const mm = String(selectedTime.getMinutes()).padStart(2, '0');
-                        setReminderTime(`${hh}:${mm}`);
-                      }
-                    }}
-                  />
-                ) : null}
+                <PremiumTimeModal
+                  visible={reminderEnabled && showTimePicker}
+                  value={reminderTime}
+                  onConfirm={(timeStr) => {
+                    setReminderTime(timeStr);
+                    setShowTimePicker(false);
+                  }}
+                  onClose={() => setShowTimePicker(false)}
+                />
               </View>
             </>
           ) : (

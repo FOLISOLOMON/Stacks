@@ -1,12 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { Link, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,6 +15,8 @@ import {
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
 import { FooterNote } from '../../components/FooterNote';
+import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
+import { PremiumTimeModal } from '../../components/PremiumTimeModal';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import {
   archivePlan,
@@ -37,7 +37,6 @@ import {
 } from '../../db';
 import {
   addDays,
-  dateStringToLocalDate,
   formatCurrency,
   formatDisplayDate,
   MAX_CYCLE_DURATION_DAYS,
@@ -112,13 +111,6 @@ export default function PlanDetailScreen() {
       load();
     }, [load])
   );
-
-  const editTimeObj = useMemo(() => {
-    const [h, m] = editReminderTime.split(':').map(Number);
-    const d = new Date();
-    d.setHours(Number.isFinite(h) ? h : 9, Number.isFinite(m) ? m : 0, 0, 0);
-    return d;
-  }, [editReminderTime]);
 
   async function handleSaveToday() {
     if (!increasingDetail) return;
@@ -635,36 +627,19 @@ export default function PlanDetailScreen() {
                 </Pressable>
               </View>
 
-              {showNextCyclePicker ? (
-                <View style={{ marginTop: 12 }}>
-                  <DateTimePicker
-                    value={dateStringToLocalDate(nextCycleDateStr)}
-                    mode="date"
-                    minimumDate={new Date()}
-                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                    onChange={(_e, selectedDate) => {
-                      if (Platform.OS === 'android') {
-                        setShowNextCyclePicker(false);
-                        if (selectedDate) {
-                          handleStartNextCycle(toDateString(selectedDate));
-                        }
-                      } else if (selectedDate) {
-                        setNextCycleDateStr(toDateString(selectedDate));
-                      }
-                    }}
-                  />
-                  {Platform.OS === 'ios' ? (
-                    <Pressable
-                      style={[styles.forestBtn, { marginTop: 8 }]}
-                      onPress={() => handleStartNextCycle(nextCycleDateStr)}
-                    >
-                      <Text style={styles.forestBtnText}>
-                        Start on {formatDisplayDate(nextCycleDateStr)}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
+              <PremiumCalendarModal
+                visible={showNextCyclePicker}
+                value={nextCycleDateStr}
+                title={`Cycle ${latestCycle.cycle_number + 1} Start Date`}
+                minDate={toDateString()}
+                highlightDays={plan.duration_days ?? undefined}
+                onConfirm={(selectedDateStr) => {
+                  setNextCycleDateStr(selectedDateStr);
+                  setShowNextCyclePicker(false);
+                  handleStartNextCycle(selectedDateStr);
+                }}
+                onClose={() => setShowNextCyclePicker(false)}
+              />
             </View>
           ) : null}
 
@@ -700,6 +675,34 @@ export default function PlanDetailScreen() {
                 <View style={[styles.cycleProgressFill, { width: `${completedPct}%` }]} />
               </View>
 
+              <View style={styles.legendRow}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: theme.colors.lime }]} />
+                  <Text style={styles.legendLabel}>Done</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: theme.colors.forest }]} />
+                  <Text style={styles.legendLabel}>Today</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: theme.colors.surfaceMuted }]} />
+                  <Text style={styles.legendLabel}>Missed</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View
+                    style={[
+                      styles.legendDot,
+                      {
+                        backgroundColor: theme.colors.surface,
+                        borderWidth: 1,
+                        borderColor: theme.colors.border,
+                      },
+                    ]}
+                  />
+                  <Text style={styles.legendLabel}>Upcoming</Text>
+                </View>
+              </View>
+
               <View style={styles.dayGrid}>
                 {daysState.map((d) => {
                   const isDone = d.status === 'completed';
@@ -719,18 +722,24 @@ export default function PlanDetailScreen() {
                           : styles.dayCellUpcoming,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.dayCellNum,
-                          isDone ? { color: theme.colors.success } : null,
-                          isToday ? { color: theme.colors.forest } : null,
-                        ]}
-                      >
-                        D{d.dayNumber} {isDone ? '✓' : ''}
-                      </Text>
+                      <View style={styles.dayCellTop}>
+                        <Text
+                          style={[
+                            styles.dayCellNum,
+                            isDone ? { color: theme.colors.forest } : null,
+                            isToday ? { color: theme.colors.lime } : null,
+                          ]}
+                        >
+                          D{d.dayNumber}
+                        </Text>
+                        {isDone ? (
+                          <Ionicons name="checkmark-circle" size={12} color={theme.colors.success} />
+                        ) : null}
+                      </View>
                       <Text
                         style={[
                           styles.dayCellAmount,
+                          isToday ? { color: '#FFFFFF' } : null,
                           isMissed ? { color: theme.colors.missedText } : null,
                         ]}
                       >
@@ -938,27 +947,20 @@ export default function PlanDetailScreen() {
                   <>
                     <Pressable
                       style={styles.pickerBtn}
-                      onPress={() => setShowEditTimePicker((p) => !p)}
+                      onPress={() => setShowEditTimePicker(true)}
                     >
                       <Text style={styles.pickerBtnText}>Reminder time: {editReminderTime}</Text>
                       <Text style={styles.pickerAction}>Change</Text>
                     </Pressable>
-                    {showEditTimePicker ? (
-                      <DateTimePicker
-                        value={editTimeObj}
-                        mode="time"
-                        is24Hour
-                        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                        onChange={(_e, selected) => {
-                          if (Platform.OS === 'android') setShowEditTimePicker(false);
-                          if (selected) {
-                            const hh = String(selected.getHours()).padStart(2, '0');
-                            const mm = String(selected.getMinutes()).padStart(2, '0');
-                            setEditReminderTime(`${hh}:${mm}`);
-                          }
-                        }}
-                      />
-                    ) : null}
+                    <PremiumTimeModal
+                      visible={showEditTimePicker}
+                      value={editReminderTime}
+                      onConfirm={(timeStr) => {
+                        setEditReminderTime(timeStr);
+                        setShowEditTimePicker(false);
+                      }}
+                      onClose={() => setShowEditTimePicker(false)}
+                    />
                   </>
                 ) : null}
 
@@ -1450,6 +1452,27 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.lime,
     borderRadius: theme.radius.full,
   },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 12,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 4.5,
+  },
+  legendLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+  },
   dayGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1464,12 +1487,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1.5,
   },
+  dayCellTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginBottom: 2,
+  },
   dayCellDone: {
     backgroundColor: theme.colors.limeSoft,
     borderColor: theme.colors.lime,
   },
   dayCellToday: {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: theme.colors.forest,
     borderColor: theme.colors.forest,
   },
   dayCellMissed: {
