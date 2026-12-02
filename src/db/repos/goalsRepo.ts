@@ -1,5 +1,5 @@
 import { computeGoalProgress, formatCurrency, type Contribution, type Goal, type GoalProgress } from '../../domain';
-import { getDb } from '../client';
+import { getDb, runInTransaction } from '../client';
 import { generateId } from '../id';
 import { insertActivity } from './activityRepo';
 
@@ -34,14 +34,14 @@ export async function createGoal(input: {
   const now = new Date().toISOString();
   const id = generateId();
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `INSERT INTO goals (id, name, target_pesewas, status, archived_at, created_at, updated_at, deleted)
        VALUES (?, ?, ?, 'active', NULL, ?, ?, 0)`,
       [id, name, input.targetPesewas, now, now]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'goal_created',
       refType: 'goal',
       refId: id,
@@ -52,7 +52,7 @@ export async function createGoal(input: {
     });
 
     if (input.initialAmountPesewas && input.initialAmountPesewas > 0) {
-      await db.runAsync(
+      await txDb.runAsync(
         `INSERT INTO contributions (
           id, owner_type, owner_id, cycle_id, day_number, kind, amount_pesewas,
           reversed_of, reversed, note, recorded_at, created_at, updated_at, deleted
@@ -60,7 +60,7 @@ export async function createGoal(input: {
         [generateId(), id, input.initialAmountPesewas, now, now, now]
       );
 
-      await insertActivity(db, {
+      await insertActivity(txDb, {
         type: 'contribution_recorded',
         refType: 'goal',
         refId: id,
@@ -138,13 +138,13 @@ export async function updateGoal(
   if (existing.status === 'archived') throw new Error('Archived goals cannot be edited.');
 
   const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `UPDATE goals SET name = ?, target_pesewas = ?, updated_at = ? WHERE id = ?`,
       [name, input.targetPesewas, now, goalId]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'goal_updated',
       refType: 'goal',
       refId: goalId,
@@ -166,13 +166,13 @@ export async function archiveGoal(goalId: string): Promise<void> {
   if (existing.status === 'archived') return;
 
   const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `UPDATE goals SET status = 'archived', archived_at = ?, updated_at = ? WHERE id = ?`,
       [now, now, goalId]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'goal_archived',
       refType: 'goal',
       refId: goalId,
@@ -195,13 +195,13 @@ export async function restoreGoal(goalId: string): Promise<void> {
   }
 
   const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `UPDATE goals SET status = 'active', archived_at = NULL, updated_at = ? WHERE id = ?`,
       [now, goalId]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'goal_restored',
       refType: 'goal',
       refId: goalId,

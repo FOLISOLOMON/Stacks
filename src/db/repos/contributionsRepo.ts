@@ -9,7 +9,7 @@ import {
   type Goal,
   type Plan,
 } from '../../domain';
-import { getDb } from '../client';
+import { getDb, runInTransaction } from '../client';
 import { generateId } from '../id';
 import { insertActivity } from './activityRepo';
 import { syncPlanCycleInTx } from './plansRepo';
@@ -44,10 +44,9 @@ async function recordIncreasingInternal(
   customAmountPesewas: number | null,
   today: string
 ): Promise<RecordIncreasingResult> {
-  const db = await getDb();
   let result: RecordIncreasingResult = { status: 'rejected', reason: 'Unknown error.' };
 
-  await db.withTransactionAsync(async () => {
+  await runInTransaction(async (db) => {
     const plan = await db.getFirstAsync<Plan>(
       `SELECT * FROM plans WHERE id = ? AND deleted = 0`,
       [planId]
@@ -192,8 +191,8 @@ export async function recordFlexibleContribution(
   const id = generateId();
   const cleanNote = note?.trim() || null;
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `INSERT INTO contributions (
         id, owner_type, owner_id, cycle_id, day_number, kind, amount_pesewas,
         reversed_of, reversed, note, recorded_at, created_at, updated_at, deleted
@@ -201,7 +200,7 @@ export async function recordFlexibleContribution(
       [id, planId, amountPesewas, cleanNote, now, now, now]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'contribution_recorded',
       refType: 'plan',
       refId: planId,
@@ -241,8 +240,8 @@ export async function recordGoalContribution(
   const id = generateId();
   const cleanNote = note?.trim() || null;
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `INSERT INTO contributions (
         id, owner_type, owner_id, cycle_id, day_number, kind, amount_pesewas,
         reversed_of, reversed, note, recorded_at, created_at, updated_at, deleted
@@ -250,7 +249,7 @@ export async function recordGoalContribution(
       [id, goalId, amountPesewas, cleanNote, now, now, now]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'contribution_recorded',
       refType: 'goal',
       refId: goalId,
@@ -274,9 +273,7 @@ export async function recordGoalContribution(
  * Marks the original row `reversed = 1` and inserts an audit reversal row (`reversed_of = original.id`).
  */
 export async function reverseContribution(contributionId: string): Promise<void> {
-  const db = await getDb();
-
-  await db.withTransactionAsync(async () => {
+  await runInTransaction(async (db) => {
     const original = await db.getFirstAsync<Contribution>(
       `SELECT * FROM contributions WHERE id = ? AND deleted = 0`,
       [contributionId]

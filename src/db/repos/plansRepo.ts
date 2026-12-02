@@ -18,7 +18,7 @@ import {
   type Plan,
   type PlanTotals,
 } from '../../domain';
-import { getDb } from '../client';
+import { getDb, runInTransaction } from '../client';
 import { generateId } from '../id';
 import { insertActivity } from './activityRepo';
 
@@ -109,9 +109,9 @@ export async function syncAllActivePlanCycles(today: string = toDateString()): P
   );
   if (plans.length === 0) return;
 
-  await db.withTransactionAsync(async () => {
+  await runInTransaction(async (txDb) => {
     for (const plan of plans) {
-      await syncPlanCycleInTx(db, plan, today);
+      await syncPlanCycleInTx(txDb, plan, today);
     }
   });
 }
@@ -166,8 +166,8 @@ export async function createIncreasingPlan(input: {
   const cycleId = generateId();
   const cycleStatus = input.startDate > today ? 'scheduled' : 'active';
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `INSERT INTO plans (
         id, type, name, status, start_amount, daily_increase, duration_days,
         suggested_amount, reminder_enabled, reminder_time, archived_at,
@@ -186,7 +186,7 @@ export async function createIncreasingPlan(input: {
       ]
     );
 
-    await db.runAsync(
+    await txDb.runAsync(
       `INSERT INTO cycles (
         id, plan_id, cycle_number, start_amount, daily_increase, duration_days,
         start_date, status, paused_at_day, paused_on_date, day_offset_pauses,
@@ -205,7 +205,7 @@ export async function createIncreasingPlan(input: {
       ]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'plan_created',
       refType: 'plan',
       refId: planId,
@@ -220,7 +220,7 @@ export async function createIncreasingPlan(input: {
         const amt = expectedAmount(input.startAmountPesewas, input.dailyIncreasePesewas, day);
         priorTotal += amt;
         const recordedAt = `${addDays(input.startDate, day - 1)}T12:00:00.000Z`;
-        await db.runAsync(
+        await txDb.runAsync(
           `INSERT INTO contributions (
             id, owner_type, owner_id, cycle_id, day_number, kind, amount_pesewas,
             reversed_of, reversed, note, recorded_at, created_at, updated_at, deleted
@@ -229,7 +229,7 @@ export async function createIncreasingPlan(input: {
         );
       }
 
-      await insertActivity(db, {
+      await insertActivity(txDb, {
         type: 'contribution_recorded',
         refType: 'plan',
         refId: planId,
@@ -271,8 +271,8 @@ export async function createFlexiblePlan(input: {
   const now = new Date().toISOString();
   const planId = generateId();
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `INSERT INTO plans (
         id, type, name, status, start_amount, daily_increase, duration_days,
         suggested_amount, reminder_enabled, reminder_time, archived_at,
@@ -281,7 +281,7 @@ export async function createFlexiblePlan(input: {
       [planId, name, input.suggestedAmountPesewas, now, now]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'plan_created',
       refType: 'plan',
       refId: planId,
@@ -291,7 +291,7 @@ export async function createFlexiblePlan(input: {
     });
 
     if (input.initialAmountPesewas && input.initialAmountPesewas > 0) {
-      await db.runAsync(
+      await txDb.runAsync(
         `INSERT INTO contributions (
           id, owner_type, owner_id, cycle_id, day_number, kind, amount_pesewas,
           reversed_of, reversed, note, recorded_at, created_at, updated_at, deleted
@@ -299,7 +299,7 @@ export async function createFlexiblePlan(input: {
         [generateId(), planId, input.initialAmountPesewas, now, now, now]
       );
 
-      await insertActivity(db, {
+      await insertActivity(txDb, {
         type: 'contribution_recorded',
         refType: 'plan',
         refId: planId,
@@ -413,8 +413,8 @@ export async function getIncreasingPlanDetail(
   );
   if (!plan) return null;
 
-  await db.withTransactionAsync(async () => {
-    await syncPlanCycleInTx(db, plan!, today);
+  await runInTransaction(async (txDb) => {
+    await syncPlanCycleInTx(txDb, plan!, today);
   });
 
   plan = await db.getFirstAsync<Plan>(
@@ -567,8 +567,8 @@ export async function updateIncreasingPlanConfig(
   if (existing.status === 'archived') throw new Error('Archived plans cannot be edited.');
 
   const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `UPDATE plans SET
         name = ?, start_amount = ?, daily_increase = ?, duration_days = ?,
         reminder_enabled = ?, reminder_time = ?, updated_at = ?
@@ -585,7 +585,7 @@ export async function updateIncreasingPlanConfig(
       ]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'plan_updated',
       refType: 'plan',
       refId: planId,
@@ -615,13 +615,13 @@ export async function updateFlexiblePlan(
   if (existing.status === 'archived') throw new Error('Archived plans cannot be edited.');
 
   const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `UPDATE plans SET name = ?, suggested_amount = ?, updated_at = ? WHERE id = ?`,
       [name, input.suggestedAmountPesewas, now, planId]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'plan_updated',
       refType: 'plan',
       refId: planId,
@@ -644,12 +644,12 @@ export async function pauseIncreasingPlan(
   if (!plan) throw new Error('Plan not found.');
   if (plan.status !== 'active') throw new Error('Only active plans can be paused.');
 
-  await db.withTransactionAsync(async () => {
-    await syncPlanCycleInTx(db, plan, today);
-    const refreshedPlan = await db.getFirstAsync<Plan>(`SELECT * FROM plans WHERE id = ?`, [planId]);
+  await runInTransaction(async (txDb) => {
+    await syncPlanCycleInTx(txDb, plan, today);
+    const refreshedPlan = await txDb.getFirstAsync<Plan>(`SELECT * FROM plans WHERE id = ?`, [planId]);
     if (!refreshedPlan || refreshedPlan.status !== 'active') return;
 
-    const cycle = await db.getFirstAsync<Cycle>(
+    const cycle = await txDb.getFirstAsync<Cycle>(
       `SELECT * FROM cycles WHERE plan_id = ? AND deleted = 0 ORDER BY cycle_number DESC LIMIT 1`,
       [planId]
     );
@@ -658,16 +658,16 @@ export async function pauseIncreasingPlan(
     const day = currentDay(cycle, today);
     const now = new Date().toISOString();
 
-    await db.runAsync(
+    await txDb.runAsync(
       `UPDATE cycles SET status = 'paused', paused_at_day = ?, paused_on_date = ?, updated_at = ? WHERE id = ?`,
       [day, today, now, cycle.id]
     );
-    await db.runAsync(
+    await txDb.runAsync(
       `UPDATE plans SET status = 'paused', updated_at = ? WHERE id = ?`,
       [now, planId]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'plan_paused',
       refType: 'plan',
       refId: planId,
@@ -704,19 +704,19 @@ export async function resumeIncreasingPlan(
   const nextState = computeResumeState(cycle, today);
   const now = new Date().toISOString();
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `UPDATE cycles
        SET status = ?, day_offset_pauses = ?, paused_at_day = NULL, paused_on_date = NULL, updated_at = ?
        WHERE id = ?`,
       [nextState.status, nextState.day_offset_pauses, now, cycle.id]
     );
-    await db.runAsync(
+    await txDb.runAsync(
       `UPDATE plans SET status = 'active', updated_at = ? WHERE id = ?`,
       [now, planId]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'plan_resumed',
       refType: 'plan',
       refId: planId,
@@ -759,8 +759,8 @@ export async function startNextCycle(
   const cycleId = generateId();
   const now = new Date().toISOString();
 
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `INSERT INTO cycles (
         id, plan_id, cycle_number, start_amount, daily_increase, duration_days,
         start_date, status, paused_at_day, paused_on_date, day_offset_pauses,
@@ -780,12 +780,12 @@ export async function startNextCycle(
       ]
     );
 
-    await db.runAsync(
+    await txDb.runAsync(
       `UPDATE plans SET status = 'active', updated_at = ? WHERE id = ?`,
       [now, planId]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'cycle_started',
       refType: 'plan',
       refId: planId,
@@ -810,13 +810,13 @@ export async function archivePlan(planId: string): Promise<void> {
   if (existing.status === 'archived') return;
 
   const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
-    await db.runAsync(
+  await runInTransaction(async (txDb) => {
+    await txDb.runAsync(
       `UPDATE plans SET status = 'archived', archived_at = ?, updated_at = ? WHERE id = ?`,
       [now, now, planId]
     );
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'plan_archived',
       refType: 'plan',
       refId: planId,
@@ -839,31 +839,31 @@ export async function restorePlan(planId: string): Promise<void> {
   }
 
   const now = new Date().toISOString();
-  await db.withTransactionAsync(async () => {
+  await runInTransaction(async (txDb) => {
     if (existing.type === 'flexible') {
-      await db.runAsync(
+      await txDb.runAsync(
         `UPDATE plans SET status = 'active', archived_at = NULL, updated_at = ? WHERE id = ?`,
         [now, planId]
       );
     } else {
-      await db.runAsync(
+      await txDb.runAsync(
         `UPDATE plans SET status = 'paused', archived_at = NULL, updated_at = ? WHERE id = ?`,
         [now, planId]
       );
 
-      const latestCycle = await db.getFirstAsync<Cycle>(
+      const latestCycle = await txDb.getFirstAsync<Cycle>(
         `SELECT * FROM cycles WHERE plan_id = ? AND deleted = 0 ORDER BY cycle_number DESC LIMIT 1`,
         [planId]
       );
       if (latestCycle && latestCycle.status !== 'completed') {
-        await db.runAsync(
+        await txDb.runAsync(
           `UPDATE cycles SET status = 'completed', completed_at = ?, updated_at = ? WHERE id = ?`,
           [existing.archived_at ?? now, now, latestCycle.id]
         );
       }
     }
 
-    await insertActivity(db, {
+    await insertActivity(txDb, {
       type: 'plan_restored',
       refType: 'plan',
       refId: planId,

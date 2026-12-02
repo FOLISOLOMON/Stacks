@@ -4,6 +4,7 @@ import { CURRENT_DB_VERSION, MIGRATION_V1_SQL, MIGRATION_V2_SQL } from './schema
 const DB_NAME = 'stackz.db';
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let txChain: Promise<void> = Promise.resolve();
 
 async function migrateIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
@@ -34,4 +35,29 @@ export async function getDb(): Promise<SQLite.SQLiteDatabase> {
     })();
   }
   return dbPromise;
+}
+
+/**
+ * Serialize SQLite write transactions on the shared expo-sqlite connection so
+ * concurrent calls (e.g. startup sync + focus refresh) never trigger
+ * "cannot start a transaction within a transaction".
+ */
+export function runInTransaction<T>(
+  fn: (db: SQLite.SQLiteDatabase) => Promise<T>
+): Promise<T> {
+  const next = txChain.then(async () => {
+    const db = await getDb();
+    let result!: T;
+    await db.withTransactionAsync(async () => {
+      result = await fn(db);
+    });
+    return result;
+  });
+
+  txChain = next.then(
+    () => undefined,
+    () => undefined
+  );
+
+  return next;
 }
