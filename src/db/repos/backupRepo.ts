@@ -57,11 +57,12 @@ export async function restoreDataFromBackup(
 
     for (const u of user_profile) {
       await db.runAsync(
-        `INSERT INTO user_profile (id, display_name, initials, updated_at)
-         VALUES (?, ?, ?, ?)`,
+        `INSERT INTO user_profile (id, display_name, initials, onboarded, updated_at)
+         VALUES (?, ?, ?, ?, ?)`,
         u.id,
         u.display_name,
         u.initials,
+        u.onboarded ?? 1,
         u.updated_at
       );
     }

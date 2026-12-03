@@ -385,6 +385,7 @@ describe('Backup serialization and validation', () => {
             id: 'default',
             display_name: 'Kwame',
             initials: 'KW',
+            onboarded: 1,
             updated_at: '2026-12-01T00:00:00Z',
           },
         ],
@@ -409,6 +410,35 @@ describe('Backup serialization and validation', () => {
         activityCount: 0,
       });
       expect(parsed.payload.data.plans[0].name).toBe('30-Day Challenge');
+    }
+  });
+
+  it('defaults onboarded to 1 for older backups lacking the onboarded field', () => {
+    const legacyJson = JSON.stringify({
+      format: 'stackz-backup',
+      version: 1,
+      exportedAt: '2026-12-03T00:00:00Z',
+      dbVersion: 2,
+      data: {
+        user_profile: [
+          {
+            id: 'default',
+            display_name: 'Legacy User',
+            initials: 'LU',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+        ],
+        plans: [],
+        cycles: [],
+        contributions: [],
+        goals: [],
+        activity: [],
+      },
+    });
+    const parsed = parseAndValidateBackup(legacyJson);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.payload.data.user_profile[0].onboarded).toBe(1);
     }
   });
 

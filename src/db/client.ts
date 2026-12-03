@@ -1,5 +1,10 @@
 import * as SQLite from 'expo-sqlite';
-import { CURRENT_DB_VERSION, MIGRATION_V1_SQL, MIGRATION_V2_SQL } from './schema';
+import {
+  CURRENT_DB_VERSION,
+  MIGRATION_V1_SQL,
+  MIGRATION_V2_SQL,
+  MIGRATION_V3_SQL,
+} from './schema';
 
 const DB_NAME = 'stackz.db';
 
@@ -21,6 +26,13 @@ async function migrateIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
   if (currentVersion < 2) {
     await db.withTransactionAsync(async () => {
       await db.execAsync(MIGRATION_V2_SQL);
+      await db.execAsync('PRAGMA user_version = 2');
+    });
+  }
+
+  if (currentVersion < 3) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATION_V3_SQL);
       await db.execAsync(`PRAGMA user_version = ${CURRENT_DB_VERSION}`);
     });
   }

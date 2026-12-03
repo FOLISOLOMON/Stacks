@@ -90,6 +90,7 @@ function validateUserProfile(row: unknown, idx: number): UserProfile | string {
     !isNonEmptyString(row.id) ||
     !isNonEmptyString(row.display_name) ||
     !isNonEmptyString(row.initials) ||
+    !isInt(row.onboarded ?? 1) ||
     !isNonEmptyString(row.updated_at)
   ) {
     return `Invalid user_profile fields at index ${idx}.`;
@@ -98,6 +99,7 @@ function validateUserProfile(row: unknown, idx: number): UserProfile | string {
     id: row.id,
     display_name: row.display_name,
     initials: row.initials,
+    onboarded: (row.onboarded ?? 1) as number,
     updated_at: row.updated_at,
   };
 }

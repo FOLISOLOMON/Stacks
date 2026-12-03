@@ -89,6 +89,7 @@ export interface UserProfile {
   id: string;
   display_name: string;
   initials: string;
+  onboarded: number; // 0 | 1
   updated_at: string;
 }
 

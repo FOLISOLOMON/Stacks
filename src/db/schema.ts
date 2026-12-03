@@ -1,4 +1,4 @@
-export const CURRENT_DB_VERSION = 2;
+export const CURRENT_DB_VERSION = 3;
 
 export const MIGRATION_V1_SQL = `
 CREATE TABLE IF NOT EXISTS plans (
@@ -94,4 +94,13 @@ CREATE TABLE IF NOT EXISTS user_profile (
   initials TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+`;
+
+export const MIGRATION_V3_SQL = `
+ALTER TABLE user_profile ADD COLUMN onboarded INTEGER NOT NULL DEFAULT 0;
+UPDATE user_profile
+SET onboarded = 1
+WHERE display_name != 'STACKZ Saver'
+   OR EXISTS (SELECT 1 FROM plans WHERE deleted = 0 LIMIT 1)
+   OR EXISTS (SELECT 1 FROM goals WHERE deleted = 0 LIMIT 1);
 `;

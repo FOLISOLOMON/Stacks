@@ -24,18 +24,25 @@ export async function getProfile(): Promise<UserProfile> {
   );
   if (existing) return existing;
 
+  const [existingPlan, existingGoal] = await Promise.all([
+    db.getFirstAsync<{ one: number }>(`SELECT 1 AS one FROM plans WHERE deleted = 0 LIMIT 1`),
+    db.getFirstAsync<{ one: number }>(`SELECT 1 AS one FROM goals WHERE deleted = 0 LIMIT 1`),
+  ]);
+  const onboarded = existingPlan || existingGoal ? 1 : 0;
+
   const now = new Date().toISOString();
   const initials = deriveInitials(DEFAULT_DISPLAY_NAME);
   await db.runAsync(
-    `INSERT OR IGNORE INTO user_profile (id, display_name, initials, updated_at)
-     VALUES (?, ?, ?, ?)`,
-    [DEFAULT_PROFILE_ID, DEFAULT_DISPLAY_NAME, initials, now]
+    `INSERT OR IGNORE INTO user_profile (id, display_name, initials, onboarded, updated_at)
+     VALUES (?, ?, ?, ?, ?)`,
+    [DEFAULT_PROFILE_ID, DEFAULT_DISPLAY_NAME, initials, onboarded, now]
   );
 
   return {
     id: DEFAULT_PROFILE_ID,
     display_name: DEFAULT_DISPLAY_NAME,
     initials,
+    onboarded,
     updated_at: now,
   };
 }
@@ -51,11 +58,12 @@ export async function updateProfile(displayName: string): Promise<UserProfile> {
   const initials = deriveInitials(trimmed);
 
   await db.runAsync(
-    `INSERT INTO user_profile (id, display_name, initials, updated_at)
-     VALUES (?, ?, ?, ?)
+    `INSERT INTO user_profile (id, display_name, initials, onboarded, updated_at)
+     VALUES (?, ?, ?, 1, ?)
      ON CONFLICT(id) DO UPDATE SET
        display_name = excluded.display_name,
        initials = excluded.initials,
+       onboarded = 1,
        updated_at = excluded.updated_at`,
     [DEFAULT_PROFILE_ID, trimmed, initials, now]
   );
@@ -64,6 +72,7 @@ export async function updateProfile(displayName: string): Promise<UserProfile> {
     id: DEFAULT_PROFILE_ID,
     display_name: trimmed,
     initials,
+    onboarded: 1,
     updated_at: now,
   };
 }
