@@ -11,12 +11,15 @@ import {
   isActiveContribution,
   MAX_CYCLE_DURATION_DAYS,
   MIN_CYCLE_DURATION_DAYS,
+  resolveReminderDays,
+  serializeReminderDays,
   toDateString,
   type Contribution,
   type Cycle,
   type CycleDayState,
   type Plan,
   type PlanTotals,
+  type ReminderFrequency,
 } from '../../domain';
 import { getDb, runInTransaction } from '../client';
 import { generateId } from '../id';
@@ -253,6 +256,10 @@ export async function createFlexiblePlan(input: {
   name: string;
   suggestedAmountPesewas: number | null;
   initialAmountPesewas?: number | null;
+  reminderEnabled?: boolean;
+  reminderFrequency?: 'weekly' | 'twice_weekly' | null;
+  reminderDays?: number[] | null;
+  reminderTime?: string | null;
 }): Promise<Plan> {
   const name = input.name.trim();
   if (!name) throw new Error('Plan name is required.');
@@ -270,15 +277,36 @@ export async function createFlexiblePlan(input: {
   const db = await getDb();
   const now = new Date().toISOString();
   const planId = generateId();
+  const reminderEnabled = Boolean(input.reminderEnabled);
+  const reminderFrequency: ReminderFrequency | null = reminderEnabled
+    ? input.reminderFrequency ?? 'weekly'
+    : null;
+  const reminderDaysStr =
+    reminderEnabled && reminderFrequency
+      ? serializeReminderDays(
+          resolveReminderDays(reminderFrequency, input.reminderDays, now)
+        )
+      : null;
+  const reminderTime = reminderEnabled ? input.reminderTime ?? '09:00' : null;
 
   await runInTransaction(async (txDb) => {
     await txDb.runAsync(
       `INSERT INTO plans (
         id, type, name, status, start_amount, daily_increase, duration_days,
-        suggested_amount, reminder_enabled, reminder_time, archived_at,
-        created_at, updated_at, deleted
-      ) VALUES (?, 'flexible', ?, 'active', NULL, NULL, NULL, ?, 0, NULL, NULL, ?, ?, 0)`,
-      [planId, name, input.suggestedAmountPesewas, now, now]
+        suggested_amount, reminder_enabled, reminder_frequency, reminder_days, reminder_time,
+        archived_at, created_at, updated_at, deleted
+      ) VALUES (?, 'flexible', ?, 'active', NULL, NULL, NULL, ?, ?, ?, ?, ?, NULL, ?, ?, 0)`,
+      [
+        planId,
+        name,
+        input.suggestedAmountPesewas,
+        reminderEnabled ? 1 : 0,
+        reminderFrequency,
+        reminderDaysStr,
+        reminderTime,
+        now,
+        now,
+      ]
     );
 
     await insertActivity(txDb, {
@@ -598,7 +626,14 @@ export async function updateIncreasingPlanConfig(
 
 export async function updateFlexiblePlan(
   planId: string,
-  input: { name: string; suggestedAmountPesewas: number | null }
+  input: {
+    name: string;
+    suggestedAmountPesewas: number | null;
+    reminderEnabled?: boolean;
+    reminderFrequency?: 'weekly' | 'twice_weekly' | null;
+    reminderDays?: number[] | null;
+    reminderTime?: string | null;
+  }
 ): Promise<void> {
   const name = input.name.trim();
   if (!name) throw new Error('Plan name is required.');
@@ -614,11 +649,45 @@ export async function updateFlexiblePlan(
   if (!existing) throw new Error('Plan not found.');
   if (existing.status === 'archived') throw new Error('Archived plans cannot be edited.');
 
+  const reminderEnabled =
+    input.reminderEnabled !== undefined
+      ? input.reminderEnabled
+      : existing.reminder_enabled === 1;
+  const reminderFrequency: ReminderFrequency | null = reminderEnabled
+    ? input.reminderFrequency ?? existing.reminder_frequency ?? 'weekly'
+    : null;
+  const reminderDaysStr =
+    reminderEnabled && reminderFrequency
+      ? serializeReminderDays(
+          resolveReminderDays(
+            reminderFrequency,
+            input.reminderDays !== undefined ? input.reminderDays : existing.reminder_days,
+            existing.created_at
+          )
+        )
+      : null;
+  const reminderTime = reminderEnabled
+    ? input.reminderTime ?? existing.reminder_time ?? '09:00'
+    : null;
+
   const now = new Date().toISOString();
   await runInTransaction(async (txDb) => {
     await txDb.runAsync(
-      `UPDATE plans SET name = ?, suggested_amount = ?, updated_at = ? WHERE id = ?`,
-      [name, input.suggestedAmountPesewas, now, planId]
+      `UPDATE plans
+       SET name = ?, suggested_amount = ?,
+           reminder_enabled = ?, reminder_frequency = ?, reminder_days = ?, reminder_time = ?,
+           updated_at = ?
+       WHERE id = ?`,
+      [
+        name,
+        input.suggestedAmountPesewas,
+        reminderEnabled ? 1 : 0,
+        reminderFrequency,
+        reminderDaysStr,
+        reminderTime,
+        now,
+        planId,
+      ]
     );
 
     await insertActivity(txDb, {
@@ -891,4 +960,12 @@ export async function listPlansForReminders(): Promise<
     plan,
     latestCycle: cycles.find((c) => c.plan_id === plan.id) ?? null,
   }));
+}
+
+export async function listFlexiblePlansForReminders(): Promise<Plan[]> {
+  const db = await getDb();
+  return db.getAllAsync<Plan>(
+    `SELECT * FROM plans
+     WHERE type = 'flexible' AND status = 'active' AND reminder_enabled = 1 AND deleted = 0`
+  );
 }

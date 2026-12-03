@@ -4,6 +4,7 @@ export type CycleStatus = 'scheduled' | 'active' | 'paused' | 'completed';
 export type GoalStatus = 'active' | 'archived';
 export type ContributionOwnerType = 'plan' | 'goal';
 export type ContributionKind = 'scheduled' | 'excess' | 'flexible' | 'goal';
+export type ReminderFrequency = 'daily' | 'twice_weekly' | 'weekly' | 'biweekly' | 'monthly';
 
 export interface Plan {
   id: string;
@@ -15,6 +16,8 @@ export interface Plan {
   duration_days: number | null; // 1..30
   suggested_amount: number | null; // pesewas
   reminder_enabled: number; // 0 | 1
+  reminder_frequency: ReminderFrequency | null;
+  reminder_days: string | null; // comma-separated weekday numbers 0..6 (0 = Sun)
   reminder_time: string | null; // 'HH:MM'
   archived_at: string | null;
   created_at: string;
@@ -61,6 +64,11 @@ export interface Goal {
   id: string;
   name: string;
   target_pesewas: number;
+  target_date: string | null; // 'YYYY-MM-DD'
+  reminder_enabled: number; // 0 | 1
+  reminder_frequency: ReminderFrequency | null;
+  reminder_days: string | null; // comma-separated weekday numbers 0..6 (0 = Sun)
+  reminder_time: string | null; // 'HH:MM'
   status: GoalStatus;
   archived_at: string | null;
   created_at: string;

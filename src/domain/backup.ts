@@ -11,6 +11,7 @@ import type {
   Plan,
   PlanStatus,
   PlanType,
+  ReminderFrequency,
   UserProfile,
 } from './types';
 
@@ -62,6 +63,13 @@ const CONTRIBUTION_KINDS: ReadonlySet<string> = new Set<ContributionKind>([
   'flexible',
   'goal',
 ]);
+const REMINDER_FREQUENCIES: ReadonlySet<string> = new Set<ReminderFrequency>([
+  'daily',
+  'twice_weekly',
+  'weekly',
+  'biweekly',
+  'monthly',
+]);
 const REF_TYPES: ReadonlySet<string> = new Set(['plan', 'goal', 'cycle']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,6 +114,7 @@ function validateUserProfile(row: unknown, idx: number): UserProfile | string {
 
 function validatePlan(row: unknown, idx: number): Plan | string {
   if (!isRecord(row)) return `Invalid plan entry at index ${idx}.`;
+  const rawFreq = row.reminder_frequency ?? null;
   if (
     !isNonEmptyString(row.id) ||
     typeof row.type !== 'string' ||
@@ -118,6 +127,8 @@ function validatePlan(row: unknown, idx: number): Plan | string {
     !isIntOrNull(row.duration_days ?? null) ||
     !isIntOrNull(row.suggested_amount ?? null) ||
     !isInt(row.reminder_enabled ?? 0) ||
+    (rawFreq !== null && (typeof rawFreq !== 'string' || !REMINDER_FREQUENCIES.has(rawFreq))) ||
+    !isStringOrNull(row.reminder_days ?? null) ||
     !isStringOrNull(row.reminder_time ?? null) ||
     !isStringOrNull(row.archived_at ?? null) ||
     !isNonEmptyString(row.created_at) ||
@@ -137,6 +148,8 @@ function validatePlan(row: unknown, idx: number): Plan | string {
     duration_days: (row.duration_days ?? null) as number | null,
     suggested_amount: (row.suggested_amount ?? null) as number | null,
     reminder_enabled: (row.reminder_enabled ?? 0) as number,
+    reminder_frequency: rawFreq as ReminderFrequency | null,
+    reminder_days: (row.reminder_days ?? null) as string | null,
     reminder_time: (row.reminder_time ?? null) as string | null,
     archived_at: (row.archived_at ?? null) as string | null,
     created_at: row.created_at,
@@ -197,11 +210,17 @@ function validateCycle(
 
 function validateGoal(row: unknown, idx: number): Goal | string {
   if (!isRecord(row)) return `Invalid goal entry at index ${idx}.`;
+  const rawFreq = row.reminder_frequency ?? null;
   if (
     !isNonEmptyString(row.id) ||
     !isNonEmptyString(row.name) ||
     !isInt(row.target_pesewas) ||
     row.target_pesewas <= 0 ||
+    !isStringOrNull(row.target_date ?? null) ||
+    !isInt(row.reminder_enabled ?? 0) ||
+    (rawFreq !== null && (typeof rawFreq !== 'string' || !REMINDER_FREQUENCIES.has(rawFreq))) ||
+    !isStringOrNull(row.reminder_days ?? null) ||
+    !isStringOrNull(row.reminder_time ?? null) ||
     typeof row.status !== 'string' ||
     !GOAL_STATUSES.has(row.status) ||
     !isStringOrNull(row.archived_at ?? null) ||
@@ -215,6 +234,11 @@ function validateGoal(row: unknown, idx: number): Goal | string {
     id: row.id,
     name: row.name,
     target_pesewas: row.target_pesewas,
+    target_date: (row.target_date ?? null) as string | null,
+    reminder_enabled: (row.reminder_enabled ?? 0) as number,
+    reminder_frequency: rawFreq as ReminderFrequency | null,
+    reminder_days: (row.reminder_days ?? null) as string | null,
+    reminder_time: (row.reminder_time ?? null) as string | null,
     status: row.status as GoalStatus,
     archived_at: (row.archived_at ?? null) as string | null,
     created_at: row.created_at,

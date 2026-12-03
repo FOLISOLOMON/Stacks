@@ -4,6 +4,7 @@ import {
   MIGRATION_V1_SQL,
   MIGRATION_V2_SQL,
   MIGRATION_V3_SQL,
+  MIGRATION_V4_SQL,
 } from './schema';
 
 const DB_NAME = 'stackz.db';
@@ -33,6 +34,13 @@ async function migrateIfNeeded(db: SQLite.SQLiteDatabase): Promise<void> {
   if (currentVersion < 3) {
     await db.withTransactionAsync(async () => {
       await db.execAsync(MIGRATION_V3_SQL);
+      await db.execAsync('PRAGMA user_version = 3');
+    });
+  }
+
+  if (currentVersion < 4) {
+    await db.withTransactionAsync(async () => {
+      await db.execAsync(MIGRATION_V4_SQL);
       await db.execAsync(`PRAGMA user_version = ${CURRENT_DB_VERSION}`);
     });
   }

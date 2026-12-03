@@ -71,9 +71,9 @@ export async function restoreDataFromBackup(
       await db.runAsync(
         `INSERT INTO plans (
            id, type, name, status, start_amount, daily_increase, duration_days,
-           suggested_amount, reminder_enabled, reminder_time, archived_at,
-           created_at, updated_at, deleted
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           suggested_amount, reminder_enabled, reminder_frequency, reminder_days, reminder_time,
+           archived_at, created_at, updated_at, deleted
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         p.id,
         p.type,
         p.name,
@@ -83,6 +83,8 @@ export async function restoreDataFromBackup(
         p.duration_days,
         p.suggested_amount,
         p.reminder_enabled,
+        p.reminder_frequency ?? null,
+        p.reminder_days ?? null,
         p.reminder_time,
         p.archived_at,
         p.created_at,
@@ -119,11 +121,17 @@ export async function restoreDataFromBackup(
     for (const g of goals) {
       await db.runAsync(
         `INSERT INTO goals (
-           id, name, target_pesewas, status, archived_at, created_at, updated_at, deleted
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           id, name, target_pesewas, target_date, reminder_enabled, reminder_frequency,
+           reminder_days, reminder_time, status, archived_at, created_at, updated_at, deleted
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         g.id,
         g.name,
         g.target_pesewas,
+        g.target_date ?? null,
+        g.reminder_enabled ?? 0,
+        g.reminder_frequency ?? null,
+        g.reminder_days ?? null,
+        g.reminder_time ?? null,
         g.status,
         g.archived_at,
         g.created_at,

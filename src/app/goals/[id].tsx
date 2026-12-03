@@ -19,6 +19,8 @@ import { AmountInput } from '../../components/AmountInput';
 import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
 import { AppButton } from '../../components/AppButton';
 import { FadeInView } from '../../components/FadeInView';
+import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
+import { ReminderScheduleSection } from '../../components/ReminderScheduleSection';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { SuccessToast } from '../../components/SuccessToast';
 import {
@@ -31,13 +33,33 @@ import {
   type GoalDetail,
 } from '../../db';
 import {
+  addDays,
+  addMonthsToDate,
+  computeGoalPacing,
   formatCurrency,
+  formatDisplayDate,
+  formatReminderScheduleLabel,
+  getWeekdayFromIso,
   parseCurrencyToPesewas,
+  parseReminderDays,
   pesewasToInputString,
+  toDateString,
   type Contribution,
+  type ReminderFrequency,
 } from '../../domain';
 import { hapticSelection, hapticSuccess } from '../../haptics';
+import { ensureNotificationPermission, rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
+
+type EditDurationMode = 'none' | 'preset' | 'custom';
+
+const EDIT_DURATION_PRESETS: { label: string; months: number }[] = [
+  { label: '1 mo', months: 1 },
+  { label: '3 mos', months: 3 },
+  { label: '4 mos', months: 4 },
+  { label: '6 mos', months: 6 },
+  { label: '1 yr', months: 12 },
+];
 
 export default function GoalDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -52,6 +74,14 @@ export default function GoalDetailScreen() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editTargetText, setEditTargetText] = useState('');
+  const [editDurationMode, setEditDurationMode] = useState<EditDurationMode>('none');
+  const [editTargetDate, setEditTargetDate] = useState<string | null>(null);
+  const [editCustomDate, setEditCustomDate] = useState(() => addMonthsToDate(toDateString(), 4));
+  const [showEditDatePicker, setShowEditDatePicker] = useState(false);
+  const [editReminderEnabled, setEditReminderEnabled] = useState(false);
+  const [editReminderFrequency, setEditReminderFrequency] = useState<ReminderFrequency>('weekly');
+  const [editReminderDays, setEditReminderDays] = useState<number[]>([]);
+  const [editReminderTime, setEditReminderTime] = useState('09:00');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastKey, setToastKey] = useState(0);
   const [heroScale] = useState(() => new Animated.Value(1));
@@ -89,6 +119,7 @@ export default function GoalDetailScreen() {
       await recordGoalContribution(detail.goal.id, pesewas, noteText);
       setAmountText('');
       setNoteText('');
+      await rescheduleAllReminders();
       await load();
       hapticSuccess();
       setToastMsg(
@@ -147,6 +178,7 @@ export default function GoalDetailScreen() {
             setBusy(true);
             try {
               await reverseContribution(c.id);
+              await rescheduleAllReminders();
               await load();
             } catch (err) {
               Alert.alert('Error', err instanceof Error ? err.message : 'Could not reverse record.');
@@ -161,8 +193,16 @@ export default function GoalDetailScreen() {
 
   function openEdit() {
     if (!detail) return;
-    setEditName(detail.goal.name);
-    setEditTargetText(pesewasToInputString(detail.goal.target_pesewas));
+    const g = detail.goal;
+    setEditName(g.name);
+    setEditTargetText(pesewasToInputString(g.target_pesewas));
+    setEditTargetDate(g.target_date);
+    setEditDurationMode(g.target_date ? 'custom' : 'none');
+    setEditCustomDate(g.target_date ?? addMonthsToDate(toDateString(), 4));
+    setEditReminderEnabled(g.reminder_enabled === 1);
+    setEditReminderFrequency(g.reminder_frequency ?? 'weekly');
+    setEditReminderDays(parseReminderDays(g.reminder_days));
+    setEditReminderTime(g.reminder_time ?? '09:00');
     setEditModalOpen(true);
   }
 
@@ -181,7 +221,16 @@ export default function GoalDetailScreen() {
 
     setBusy(true);
     try {
-      await updateGoal(detail.goal.id, { name: trimmed, targetPesewas });
+      await updateGoal(detail.goal.id, {
+        name: trimmed,
+        targetPesewas,
+        targetDate: editDurationMode === 'none' ? null : editTargetDate,
+        reminderEnabled: editReminderEnabled,
+        reminderFrequency: editReminderEnabled ? editReminderFrequency : null,
+        reminderDays: editReminderEnabled ? editReminderDays : null,
+        reminderTime: editReminderEnabled ? editReminderTime : null,
+      });
+      await rescheduleAllReminders();
       setEditModalOpen(false);
       await load();
     } catch (err) {
@@ -205,6 +254,7 @@ export default function GoalDetailScreen() {
             setBusy(true);
             try {
               await archiveGoal(detail.goal.id);
+              await rescheduleAllReminders();
               router.back();
             } catch (err) {
               Alert.alert('Error', err instanceof Error ? err.message : 'Could not archive goal.');
@@ -230,6 +280,7 @@ export default function GoalDetailScreen() {
             setBusy(true);
             try {
               await restoreGoal(detail.goal.id);
+              await rescheduleAllReminders();
               await load();
             } catch (err) {
               Alert.alert('Error', err instanceof Error ? err.message : 'Could not restore goal.');
@@ -266,6 +317,13 @@ export default function GoalDetailScreen() {
 
   const { goal, progress, contributions } = detail;
   const isArchived = goal.status === 'archived';
+  const todayStr = toDateString();
+  const pacing = computeGoalPacing(
+    goal.target_date,
+    progress.remainingPesewas,
+    progress.achieved,
+    todayStr
+  );
 
   return (
     <View style={styles.screen}>
@@ -314,6 +372,16 @@ export default function GoalDetailScreen() {
                     : `${progress.percent}% Complete`}
                 </Text>
               </Animated.View>
+              {goal.reminder_enabled === 1 && !isArchived && !progress.achieved ? (
+                <Text style={styles.heroReminderMeta} numberOfLines={1}>
+                  {formatReminderScheduleLabel(
+                    goal.reminder_frequency,
+                    goal.reminder_days,
+                    goal.reminder_time,
+                    goal.created_at
+                  )}
+                </Text>
+              ) : null}
             </View>
 
             <Text style={styles.heroOverline}>Total Recorded</Text>
@@ -341,6 +409,24 @@ export default function GoalDetailScreen() {
                 </Text>
               </View>
             </View>
+
+            {pacing && goal.target_date ? (
+              <View style={styles.heroPacingStrip}>
+                <View style={styles.heroPacingLeft}>
+                  <Ionicons name="calendar-outline" size={14} color={theme.colors.lime} />
+                  <Text style={styles.heroPacingText} numberOfLines={1}>
+                    {formatDisplayDate(goal.target_date)} · {pacing.timeLeftLabel}
+                  </Text>
+                </View>
+                {pacing.suggestedWeeklyPesewas !== null &&
+                pacing.suggestedWeeklyPesewas > 0 &&
+                !progress.achieved ? (
+                  <Text style={styles.heroPacingRate}>
+                    ~{formatCurrency(pacing.suggestedWeeklyPesewas)}/wk
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
           </Animated.View>
         </FadeInView>
 
@@ -523,45 +609,158 @@ export default function GoalDetailScreen() {
       <Modal
         visible={editModalOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setEditModalOpen(false)}
       >
         <KeyboardAvoidingView
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Edit Goal</Text>
-            <Text style={styles.label}>Goal Name</Text>
-            <TextInput
-              style={styles.textInput}
-              value={editName}
-              onChangeText={setEditName}
-            />
-            <View style={{ height: 12 }} />
-            <AmountInput
-              label="Target Amount"
-              value={editTargetText}
-              onChangeText={setEditTargetText}
-            />
-            <View style={styles.modalBtnRow}>
-              <AppButton
-                label="Cancel"
-                variant="outline"
-                size="md"
-                onPress={() => setEditModalOpen(false)}
-                style={{ flex: 1 }}
+          <ScrollView
+            contentContainerStyle={styles.modalScrollCenter}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>Edit Goal</Text>
+              <Text style={styles.label}>Goal Name</Text>
+              <TextInput
+                style={styles.textInput}
+                value={editName}
+                onChangeText={setEditName}
               />
-              <AppButton
-                label="Save"
-                variant="primary"
-                size="md"
-                onPress={handleSaveEdit}
-                disabled={busy}
-                style={{ flex: 1 }}
+              <View style={{ height: 12 }} />
+              <AmountInput
+                label="Target Amount"
+                value={editTargetText}
+                onChangeText={setEditTargetText}
               />
+
+              <Text style={styles.label}>Target Timeline (Optional)</Text>
+              <View style={styles.presetRow}>
+                <Pressable
+                  style={[
+                    styles.presetChip,
+                    editDurationMode === 'none' ? styles.presetChipActive : null,
+                  ]}
+                  onPress={() => {
+                    hapticSelection();
+                    setEditDurationMode('none');
+                    setEditTargetDate(null);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.presetChipText,
+                      editDurationMode === 'none' ? styles.presetChipTextActive : null,
+                    ]}
+                  >
+                    No deadline
+                  </Text>
+                </Pressable>
+                {EDIT_DURATION_PRESETS.map((p) => {
+                  const candidate = addMonthsToDate(todayStr, p.months);
+                  const active =
+                    editDurationMode === 'preset' && editTargetDate === candidate;
+                  return (
+                    <Pressable
+                      key={p.label}
+                      style={[styles.presetChip, active ? styles.presetChipActive : null]}
+                      onPress={() => {
+                        hapticSelection();
+                        setEditDurationMode('preset');
+                        setEditTargetDate(candidate);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.presetChipText,
+                          active ? styles.presetChipTextActive : null,
+                        ]}
+                      >
+                        {p.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+                <Pressable
+                  style={[
+                    styles.presetChip,
+                    editDurationMode === 'custom' ? styles.presetChipActive : null,
+                  ]}
+                  onPress={() => {
+                    hapticSelection();
+                    setEditDurationMode('custom');
+                    setShowEditDatePicker(true);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.presetChipText,
+                      editDurationMode === 'custom' ? styles.presetChipTextActive : null,
+                    ]}
+                  >
+                    Pick Date
+                  </Text>
+                </Pressable>
+              </View>
+
+              {editTargetDate && editDurationMode !== 'none' ? (
+                <Text style={styles.editDateHint}>
+                  Target date: {formatDisplayDate(editTargetDate)}
+                </Text>
+              ) : null}
+
+              <View style={{ height: 10 }} />
+              <ReminderScheduleSection
+                mode="goal"
+                enabled={editReminderEnabled}
+                onToggle={async (v) => {
+                  if (v) await ensureNotificationPermission();
+                  setEditReminderEnabled(v);
+                }}
+                frequency={editReminderFrequency}
+                onChangeFrequency={setEditReminderFrequency}
+                selectedDays={editReminderDays}
+                onChangeDays={setEditReminderDays}
+                time={editReminderTime}
+                onChangeTime={setEditReminderTime}
+                fallbackWeekday={getWeekdayFromIso(goal.created_at)}
+              />
+
+              <PremiumCalendarModal
+                visible={showEditDatePicker}
+                value={editCustomDate}
+                title="Goal Target Date"
+                minDate={addDays(todayStr, 1)}
+                onConfirm={(dateStr) => {
+                  setEditCustomDate(dateStr);
+                  setEditTargetDate(dateStr);
+                  setEditDurationMode('custom');
+                  setShowEditDatePicker(false);
+                }}
+                onClose={() => setShowEditDatePicker(false)}
+              />
+
+              <View style={styles.modalBtnRow}>
+                <AppButton
+                  label="Cancel"
+                  variant="outline"
+                  size="md"
+                  onPress={() => setEditModalOpen(false)}
+                  style={{ flex: 1 }}
+                />
+                <AppButton
+                  label="Save"
+                  variant="primary"
+                  size="md"
+                  onPress={handleSaveEdit}
+                  disabled={busy}
+                  style={{ flex: 1 }}
+                />
+              </View>
             </View>
-          </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
 
@@ -598,7 +797,15 @@ const styles = StyleSheet.create({
   heroTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
     marginBottom: 14,
+  },
+  heroReminderMeta: {
+    flexShrink: 1,
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 11.5,
+    fontFamily: theme.fonts.regular,
   },
   heroBadge: {
     flexDirection: 'row',
@@ -658,6 +865,35 @@ const styles = StyleSheet.create({
   heroStatValue: {
     color: '#FFFFFF',
     fontSize: 15.5,
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
+  },
+  heroPacingStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.14)',
+  },
+  heroPacingLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  heroPacingText: {
+    flex: 1,
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 12.5,
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
+  },
+  heroPacingRate: {
+    color: theme.colors.lime,
+    fontSize: 12.5,
     fontFamily: theme.fonts.semibold,
     fontVariant: ['tabular-nums'],
   },
@@ -808,10 +1044,45 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: theme.spacing.lg,
   },
+  modalScrollCenter: {
+    flexGrow: 1,
+    justifyContent: 'center',
+  },
   modalCard: {
     backgroundColor: theme.colors.surface,
     borderRadius: 26,
     padding: 20,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  presetChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  presetChipActive: {
+    backgroundColor: theme.colors.forest,
+    borderColor: theme.colors.forest,
+  },
+  presetChipText: {
+    fontSize: 12,
+    fontFamily: theme.fonts.medium,
+    color: theme.colors.textSecondary,
+  },
+  presetChipTextActive: {
+    color: theme.colors.lime,
+  },
+  editDateHint: {
+    fontSize: 12.5,
+    fontFamily: theme.fonts.medium,
+    color: theme.colors.emerald,
+    marginTop: 8,
   },
   modalTitle: {
     fontSize: 19,

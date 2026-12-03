@@ -22,8 +22,14 @@ import { ScalePressable } from '../../components/ScalePressable';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { SuccessToast } from '../../components/SuccessToast';
 import { listGoals, recordGoalContribution, type GoalWithProgress } from '../../db';
-import { formatCurrency, parseCurrencyToPesewas } from '../../domain';
+import {
+  computeGoalPacing,
+  formatCurrency,
+  parseCurrencyToPesewas,
+  toDateString,
+} from '../../domain';
 import { hapticSelection, hapticSuccess } from '../../haptics';
+import { rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
 
 type GoalFilter = 'all' | 'in_progress' | 'achieved';
@@ -103,6 +109,7 @@ export default function GoalsTabScreen() {
       await recordGoalContribution(depositGoal.goal.id, pesewas);
       setDepositGoal(null);
       setDepositAmount('');
+      await rescheduleAllReminders();
       await load();
       hapticSuccess();
       setToastMsg(
@@ -220,6 +227,20 @@ export default function GoalsTabScreen() {
           filtered.map((item, idx) => {
             const { goal, progress } = item;
             const stagger = Math.min(idx * 45, 225);
+            const pacing = computeGoalPacing(
+              goal.target_date,
+              progress.remainingPesewas,
+              progress.achieved,
+              toDateString()
+            );
+            const footerLabel = progress.achieved
+              ? 'Target reached'
+              : pacing
+              ? pacing.suggestedWeeklyPesewas !== null && pacing.suggestedWeeklyPesewas > 0
+                ? `${pacing.timeLeftLabel} · ~${formatCurrency(pacing.suggestedWeeklyPesewas)}/wk`
+                : pacing.timeLeftLabel
+              : `${formatCurrency(progress.remainingPesewas)} left to target`;
+
             return (
               <FadeInView key={goal.id} delay={stagger}>
                 <View style={[styles.card, theme.shadows.card]}>
@@ -300,10 +321,8 @@ export default function GoalsTabScreen() {
                   </ScalePressable>
 
                   <View style={styles.cardFooter}>
-                    <Text style={styles.cardFooterNote}>
-                      {progress.achieved
-                        ? 'Target reached'
-                        : `${formatCurrency(progress.remainingPesewas)} left to target`}
+                    <Text style={styles.cardFooterNote} numberOfLines={1}>
+                      {footerLabel}
                     </Text>
                     <ScalePressable
                       haptic="light"

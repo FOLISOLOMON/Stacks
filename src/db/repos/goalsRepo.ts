@@ -1,4 +1,13 @@
-import { computeGoalProgress, formatCurrency, type Contribution, type Goal, type GoalProgress } from '../../domain';
+import {
+  computeGoalProgress,
+  formatCurrency,
+  resolveReminderDays,
+  serializeReminderDays,
+  type Contribution,
+  type Goal,
+  type GoalProgress,
+  type ReminderFrequency,
+} from '../../domain';
 import { getDb, runInTransaction } from '../client';
 import { generateId } from '../id';
 import { insertActivity } from './activityRepo';
@@ -18,6 +27,11 @@ export async function createGoal(input: {
   name: string;
   targetPesewas: number;
   initialAmountPesewas?: number | null;
+  targetDate?: string | null;
+  reminderEnabled?: boolean;
+  reminderFrequency?: ReminderFrequency | null;
+  reminderDays?: number[] | null;
+  reminderTime?: string | null;
 }): Promise<Goal> {
   const name = input.name.trim();
   if (!name) throw new Error('Goal name is required.');
@@ -33,12 +47,37 @@ export async function createGoal(input: {
   const db = await getDb();
   const now = new Date().toISOString();
   const id = generateId();
+  const targetDate = input.targetDate ?? null;
+  const reminderEnabled = Boolean(input.reminderEnabled);
+  const reminderFrequency: ReminderFrequency | null = reminderEnabled
+    ? input.reminderFrequency ?? 'weekly'
+    : null;
+  const reminderDaysStr =
+    reminderEnabled && reminderFrequency
+      ? serializeReminderDays(
+          resolveReminderDays(reminderFrequency, input.reminderDays, now)
+        )
+      : null;
+  const reminderTime = reminderEnabled ? input.reminderTime ?? '09:00' : null;
 
   await runInTransaction(async (txDb) => {
     await txDb.runAsync(
-      `INSERT INTO goals (id, name, target_pesewas, status, archived_at, created_at, updated_at, deleted)
-       VALUES (?, ?, ?, 'active', NULL, ?, ?, 0)`,
-      [id, name, input.targetPesewas, now, now]
+      `INSERT INTO goals (
+        id, name, target_pesewas, target_date, reminder_enabled, reminder_frequency,
+        reminder_days, reminder_time, status, archived_at, created_at, updated_at, deleted
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', NULL, ?, ?, 0)`,
+      [
+        id,
+        name,
+        input.targetPesewas,
+        targetDate,
+        reminderEnabled ? 1 : 0,
+        reminderFrequency,
+        reminderDaysStr,
+        reminderTime,
+        now,
+        now,
+      ]
     );
 
     await insertActivity(txDb, {
@@ -123,7 +162,15 @@ export async function getGoalDetail(goalId: string): Promise<GoalDetail | null> 
 
 export async function updateGoal(
   goalId: string,
-  input: { name: string; targetPesewas: number }
+  input: {
+    name: string;
+    targetPesewas: number;
+    targetDate?: string | null;
+    reminderEnabled?: boolean;
+    reminderFrequency?: ReminderFrequency | null;
+    reminderDays?: number[] | null;
+    reminderTime?: string | null;
+  }
 ): Promise<void> {
   const name = input.name.trim();
   if (!name) throw new Error('Goal name is required.');
@@ -137,11 +184,48 @@ export async function updateGoal(
   if (!existing) throw new Error('Goal not found.');
   if (existing.status === 'archived') throw new Error('Archived goals cannot be edited.');
 
+  const targetDate =
+    input.targetDate !== undefined ? input.targetDate : existing.target_date;
+  const reminderEnabled =
+    input.reminderEnabled !== undefined
+      ? input.reminderEnabled
+      : existing.reminder_enabled === 1;
+  const reminderFrequency: ReminderFrequency | null = reminderEnabled
+    ? input.reminderFrequency ?? existing.reminder_frequency ?? 'weekly'
+    : null;
+  const reminderDaysStr =
+    reminderEnabled && reminderFrequency
+      ? serializeReminderDays(
+          resolveReminderDays(
+            reminderFrequency,
+            input.reminderDays !== undefined ? input.reminderDays : existing.reminder_days,
+            existing.created_at
+          )
+        )
+      : null;
+  const reminderTime = reminderEnabled
+    ? input.reminderTime ?? existing.reminder_time ?? '09:00'
+    : null;
+
   const now = new Date().toISOString();
   await runInTransaction(async (txDb) => {
     await txDb.runAsync(
-      `UPDATE goals SET name = ?, target_pesewas = ?, updated_at = ? WHERE id = ?`,
-      [name, input.targetPesewas, now, goalId]
+      `UPDATE goals
+       SET name = ?, target_pesewas = ?, target_date = ?,
+           reminder_enabled = ?, reminder_frequency = ?, reminder_days = ?, reminder_time = ?,
+           updated_at = ?
+       WHERE id = ?`,
+      [
+        name,
+        input.targetPesewas,
+        targetDate,
+        reminderEnabled ? 1 : 0,
+        reminderFrequency,
+        reminderDaysStr,
+        reminderTime,
+        now,
+        goalId,
+      ]
     );
 
     await insertActivity(txDb, {
@@ -209,5 +293,26 @@ export async function restoreGoal(goalId: string): Promise<void> {
       message: `Restored goal "${existing.name}" from archive`,
       at: now,
     });
+  });
+}
+
+export async function listGoalsForReminders(): Promise<GoalWithProgress[]> {
+  const db = await getDb();
+  const goals = await db.getAllAsync<Goal>(
+    `SELECT * FROM goals
+     WHERE status = 'active' AND reminder_enabled = 1 AND deleted = 0`
+  );
+  if (goals.length === 0) return [];
+
+  const allContributions = await db.getAllAsync<Contribution>(
+    `SELECT * FROM contributions WHERE owner_type = 'goal' AND deleted = 0`
+  );
+
+  return goals.map((goal) => {
+    const goalContribs = allContributions.filter((c) => c.owner_id === goal.id);
+    return {
+      goal,
+      progress: computeGoalProgress(goal.target_pesewas, goalContribs),
+    };
   });
 }

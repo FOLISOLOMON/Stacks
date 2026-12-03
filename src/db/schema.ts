@@ -1,4 +1,4 @@
-export const CURRENT_DB_VERSION = 3;
+export const CURRENT_DB_VERSION = 4;
 
 export const MIGRATION_V1_SQL = `
 CREATE TABLE IF NOT EXISTS plans (
@@ -103,4 +103,14 @@ SET onboarded = 1
 WHERE display_name != 'STACKZ Saver'
    OR EXISTS (SELECT 1 FROM plans WHERE deleted = 0 LIMIT 1)
    OR EXISTS (SELECT 1 FROM goals WHERE deleted = 0 LIMIT 1);
+`;
+
+export const MIGRATION_V4_SQL = `
+ALTER TABLE goals ADD COLUMN target_date TEXT;
+ALTER TABLE goals ADD COLUMN reminder_enabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE goals ADD COLUMN reminder_frequency TEXT;
+ALTER TABLE goals ADD COLUMN reminder_days TEXT;
+ALTER TABLE goals ADD COLUMN reminder_time TEXT;
+ALTER TABLE plans ADD COLUMN reminder_frequency TEXT;
+ALTER TABLE plans ADD COLUMN reminder_days TEXT;
 `;

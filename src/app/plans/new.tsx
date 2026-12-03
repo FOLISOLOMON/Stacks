@@ -17,6 +17,7 @@ import { AmountInput } from '../../components/AmountInput';
 import { AppButton } from '../../components/AppButton';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { PremiumTimeModal } from '../../components/PremiumTimeModal';
+import { ReminderScheduleSection } from '../../components/ReminderScheduleSection';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { createFlexiblePlan, createIncreasingPlan } from '../../db';
 import {
@@ -29,6 +30,7 @@ import {
   parseCurrencyToPesewas,
   toDateString,
   type PlanType,
+  type ReminderFrequency,
 } from '../../domain';
 import { ensureNotificationPermission, rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
@@ -52,6 +54,12 @@ export default function NewPlanScreen() {
   // Flexible fields
   const [suggestedAmountText, setSuggestedAmountText] = useState('');
   const [flexInitialText, setFlexInitialText] = useState('');
+  const [flexReminderEnabled, setFlexReminderEnabled] = useState(false);
+  const [flexReminderFrequency, setFlexReminderFrequency] = useState<'weekly' | 'twice_weekly'>(
+    'weekly'
+  );
+  const [flexReminderDays, setFlexReminderDays] = useState<number[]>([]);
+  const [flexReminderTime, setFlexReminderTime] = useState('09:00');
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -111,6 +119,19 @@ export default function NewPlanScreen() {
       }
     }
     setReminderEnabled(nextVal);
+  }
+
+  async function handleToggleFlexReminder(nextVal: boolean) {
+    if (nextVal) {
+      const granted = await ensureNotificationPermission();
+      if (!granted) {
+        Alert.alert(
+          'Notifications Disabled',
+          'You can still save this plan, or enable notifications in your device settings to receive reminders.'
+        );
+      }
+    }
+    setFlexReminderEnabled(nextVal);
   }
 
   async function handleCreate() {
@@ -193,7 +214,12 @@ export default function NewPlanScreen() {
           name: trimmedName,
           suggestedAmountPesewas: suggestedPesewas,
           initialAmountPesewas: initialPesewas,
+          reminderEnabled: flexReminderEnabled,
+          reminderFrequency: flexReminderEnabled ? flexReminderFrequency : null,
+          reminderDays: flexReminderEnabled ? flexReminderDays : null,
+          reminderTime: flexReminderEnabled ? flexReminderTime : null,
         });
+        await rescheduleAllReminders();
         router.replace(`/plans/${plan.id}`);
       }
     } catch (err) {
@@ -515,6 +541,19 @@ export default function NewPlanScreen() {
                 onChangeText={setFlexInitialText}
                 placeholder="e.g. 150"
                 helperText="If you already started saving for this plan, enter your current total."
+              />
+              <ReminderScheduleSection
+                mode="flexible"
+                enabled={flexReminderEnabled}
+                onToggle={handleToggleFlexReminder}
+                frequency={flexReminderFrequency}
+                onChangeFrequency={(f: ReminderFrequency) =>
+                  setFlexReminderFrequency(f === 'twice_weekly' ? 'twice_weekly' : 'weekly')
+                }
+                selectedDays={flexReminderDays}
+                onChangeDays={setFlexReminderDays}
+                time={flexReminderTime}
+                onChangeTime={setFlexReminderTime}
               />
             </>
           )}

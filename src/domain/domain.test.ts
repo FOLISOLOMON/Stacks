@@ -10,7 +10,12 @@ import {
 } from './increasing';
 import { formatCurrency, parseCurrencyToPesewas } from './money';
 import { parseAndValidateBackup, serializeBackup } from './backup';
-import { computeGoalProgress } from './goals';
+import {
+  addMonthsToDate,
+  computeGoalPacing,
+  computeGoalProgress,
+  resolveReminderDays,
+} from './goals';
 import type { Contribution, Cycle, Goal, Plan } from './types';
 
 function makeCycle(overrides: Partial<Cycle> = {}): Cycle {
@@ -354,6 +359,8 @@ describe('Backup serialization and validation', () => {
       duration_days: 30,
       suggested_amount: null,
       reminder_enabled: 0,
+      reminder_frequency: null,
+      reminder_days: null,
       reminder_time: null,
       archived_at: null,
       created_at: '2026-12-01T00:00:00Z',
@@ -365,6 +372,11 @@ describe('Backup serialization and validation', () => {
       id: 'goal-1',
       name: 'Laptop',
       target_pesewas: 500000,
+      target_date: null,
+      reminder_enabled: 0,
+      reminder_frequency: null,
+      reminder_days: null,
+      reminder_time: null,
       status: 'active',
       archived_at: null,
       created_at: '2026-12-01T00:00:00Z',
@@ -481,5 +493,103 @@ describe('Backup serialization and validation', () => {
     );
     const res = parseAndValidateBackup(orphanJson);
     expect(res.ok).toBe(false);
+  });
+
+  it('defaults v4 duration and reminder fields when importing an older backup', () => {
+    const legacyV3Json = JSON.stringify({
+      format: 'stackz-backup',
+      version: 1,
+      exportedAt: '2026-12-03T00:00:00Z',
+      dbVersion: 3,
+      data: {
+        user_profile: [],
+        plans: [
+          {
+            id: 'flex-1',
+            type: 'flexible',
+            name: 'Side Hustle',
+            status: 'active',
+            start_amount: null,
+            daily_increase: null,
+            duration_days: null,
+            suggested_amount: 5000,
+            reminder_enabled: 0,
+            reminder_time: null,
+            archived_at: null,
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+            deleted: 0,
+          },
+        ],
+        cycles: [],
+        contributions: [],
+        goals: [
+          {
+            id: 'goal-old',
+            name: 'Old Phone Goal',
+            target_pesewas: 200000,
+            status: 'active',
+            archived_at: null,
+            created_at: '2026-12-01T00:00:00Z',
+            updated_at: '2026-12-01T00:00:00Z',
+            deleted: 0,
+          },
+        ],
+        activity: [],
+      },
+    });
+    const parsed = parseAndValidateBackup(legacyV3Json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.payload.data.plans[0].reminder_frequency).toBeNull();
+      expect(parsed.payload.data.plans[0].reminder_days).toBeNull();
+      expect(parsed.payload.data.goals[0].target_date).toBeNull();
+      expect(parsed.payload.data.goals[0].reminder_enabled).toBe(0);
+    }
+  });
+});
+
+describe('Goal duration pacing and weekday reminder resolution', () => {
+  it('adds calendar months accurately with end-of-month clamping', () => {
+    expect(addMonthsToDate('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonthsToDate('2026-12-03', 4)).toBe('2027-04-03');
+    expect(addMonthsToDate('2026-12-03', 12)).toBe('2027-12-03');
+  });
+
+  it('computes gentle pacing for active, achieved, and past-target goals', () => {
+    // 28 days left = 4 weeks; GH₵400 remaining -> GH₵100/week
+    const active = computeGoalPacing('2026-12-31', 40000, false, '2026-12-03');
+    expect(active).toEqual({
+      daysLeft: 28,
+      timeLeftLabel: '4 wks left',
+      suggestedWeeklyPesewas: 10000,
+      isOverdue: false,
+    });
+
+    const achieved = computeGoalPacing('2026-12-31', 0, true, '2026-12-03');
+    expect(achieved).toEqual({
+      daysLeft: 28,
+      timeLeftLabel: 'Achieved',
+      suggestedWeeklyPesewas: null,
+      isOverdue: false,
+    });
+
+    const overdue = computeGoalPacing('2026-12-01', 15000, false, '2026-12-03');
+    expect(overdue).toEqual({
+      daysLeft: 0,
+      timeLeftLabel: 'Target date passed',
+      suggestedWeeklyPesewas: null,
+      isOverdue: true,
+    });
+  });
+
+  it('uses user-chosen weekdays or falls back to the creation weekday', () => {
+    // 2026-12-03 is a Thursday (weekday 4)
+    expect(resolveReminderDays('weekly', [1], '2026-12-03T10:00:00Z')).toEqual([1]);
+    expect(resolveReminderDays('twice_weekly', '2,5', '2026-12-03T10:00:00Z')).toEqual([2, 5]);
+    // Unselected -> falls back to Thursday (4), and for twice_weekly Thursday (4) + Sunday (0)
+    expect(resolveReminderDays('weekly', [], '2026-12-03T10:00:00Z')).toEqual([4]);
+    expect(resolveReminderDays('twice_weekly', null, '2026-12-03T10:00:00Z')).toEqual([0, 4]);
+    expect(resolveReminderDays('daily', [1, 3], '2026-12-03T10:00:00Z')).toEqual([]);
   });
 });

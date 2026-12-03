@@ -22,6 +22,7 @@ import { CycleCalendarCard } from '../../components/CycleCalendarCard';
 import { FadeInView } from '../../components/FadeInView';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { PremiumTimeModal } from '../../components/PremiumTimeModal';
+import { ReminderScheduleSection } from '../../components/ReminderScheduleSection';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { SuccessToast } from '../../components/SuccessToast';
 import {
@@ -45,11 +46,15 @@ import {
   addDays,
   formatCurrency,
   formatDisplayDate,
+  formatReminderScheduleLabel,
+  getWeekdayFromIso,
   MAX_CYCLE_DURATION_DAYS,
   parseCurrencyToPesewas,
+  parseReminderDays,
   pesewasToInputString,
   toDateString,
   type Contribution,
+  type ReminderFrequency,
 } from '../../domain';
 import { hapticSelection, hapticSuccess } from '../../haptics';
 import { ensureNotificationPermission, rescheduleAllReminders } from '../../notifications';
@@ -86,6 +91,12 @@ export default function PlanDetailScreen() {
   const [editReminderTime, setEditReminderTime] = useState('09:00');
   const [showEditTimePicker, setShowEditTimePicker] = useState(false);
   const [editSuggestedText, setEditSuggestedText] = useState('');
+  const [editFlexReminderEnabled, setEditFlexReminderEnabled] = useState(false);
+  const [editFlexReminderFrequency, setEditFlexReminderFrequency] = useState<
+    'weekly' | 'twice_weekly'
+  >('weekly');
+  const [editFlexReminderDays, setEditFlexReminderDays] = useState<number[]>([]);
+  const [editFlexReminderTime, setEditFlexReminderTime] = useState('09:00');
 
   const [busy, setBusy] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -256,6 +267,12 @@ export default function PlanDetailScreen() {
       setEditSuggestedText(
         p.suggested_amount !== null ? pesewasToInputString(p.suggested_amount) : ''
       );
+      setEditFlexReminderEnabled(p.reminder_enabled === 1);
+      setEditFlexReminderFrequency(
+        p.reminder_frequency === 'twice_weekly' ? 'twice_weekly' : 'weekly'
+      );
+      setEditFlexReminderDays(parseReminderDays(p.reminder_days));
+      setEditFlexReminderTime(p.reminder_time ?? '09:00');
       setEditModalOpen(true);
     }
   }
@@ -313,7 +330,12 @@ export default function PlanDetailScreen() {
         await updateFlexiblePlan(flexibleDetail.plan.id, {
           name: editName.trim(),
           suggestedAmountPesewas: suggested,
+          reminderEnabled: editFlexReminderEnabled,
+          reminderFrequency: editFlexReminderEnabled ? editFlexReminderFrequency : null,
+          reminderDays: editFlexReminderEnabled ? editFlexReminderDays : null,
+          reminderTime: editFlexReminderEnabled ? editFlexReminderTime : null,
         });
+        await rescheduleAllReminders();
       }
       setEditModalOpen(false);
       await load();
@@ -1040,7 +1062,16 @@ export default function PlanDetailScreen() {
                   {isFlexArchived ? 'Archived' : 'Active'}
                 </Text>
               </View>
-              <Text style={styles.heroMetaRight}>No daily schedule</Text>
+              <Text style={styles.heroMetaRight}>
+                {flex.plan.reminder_enabled === 1 && !isFlexArchived
+                  ? formatReminderScheduleLabel(
+                      flex.plan.reminder_frequency,
+                      flex.plan.reminder_days,
+                      flex.plan.reminder_time,
+                      flex.plan.created_at
+                    )
+                  : 'No daily schedule'}
+              </Text>
             </View>
             <Text style={styles.heroOverline}>Accumulated Total</Text>
             <Text style={styles.heroAmount}>{formatCurrency(flex.totalPesewas)}</Text>
@@ -1252,46 +1283,69 @@ export default function PlanDetailScreen() {
       <Modal
         visible={editModalOpen}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setEditModalOpen(false)}
       >
         <KeyboardAvoidingView
           style={styles.modalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Edit Flexible Plan</Text>
-            <Text style={styles.label}>Plan Name</Text>
-            <TextInput
-              style={styles.textInput}
-              value={editName}
-              onChangeText={setEditName}
-            />
-            <View style={{ height: 12 }} />
-            <AmountInput
-              label="Suggested Amount (Optional)"
-              value={editSuggestedText}
-              onChangeText={setEditSuggestedText}
-              placeholder="Blank for none"
-            />
-            <View style={styles.modalBtnRow}>
-              <AppButton
-                label="Cancel"
-                variant="outline"
-                size="md"
-                onPress={() => setEditModalOpen(false)}
-                style={{ flex: 1 }}
+          <ScrollView
+            contentContainerStyle={styles.modalScrollCenter}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>Edit Flexible Plan</Text>
+              <Text style={styles.label}>Plan Name</Text>
+              <TextInput
+                style={styles.textInput}
+                value={editName}
+                onChangeText={setEditName}
               />
-              <AppButton
-                label="Save"
-                variant="primary"
-                size="md"
-                onPress={handleSaveEdit}
-                disabled={busy}
-                style={{ flex: 1 }}
+              <View style={{ height: 12 }} />
+              <AmountInput
+                label="Suggested Amount (Optional)"
+                value={editSuggestedText}
+                onChangeText={setEditSuggestedText}
+                placeholder="Blank for none"
               />
+              <ReminderScheduleSection
+                mode="flexible"
+                enabled={editFlexReminderEnabled}
+                onToggle={async (v) => {
+                  if (v) await ensureNotificationPermission();
+                  setEditFlexReminderEnabled(v);
+                }}
+                frequency={editFlexReminderFrequency}
+                onChangeFrequency={(f: ReminderFrequency) =>
+                  setEditFlexReminderFrequency(f === 'twice_weekly' ? 'twice_weekly' : 'weekly')
+                }
+                selectedDays={editFlexReminderDays}
+                onChangeDays={setEditFlexReminderDays}
+                time={editFlexReminderTime}
+                onChangeTime={setEditFlexReminderTime}
+                fallbackWeekday={getWeekdayFromIso(flex.plan.created_at)}
+              />
+              <View style={[styles.modalBtnRow, { marginTop: 18 }]}>
+                <AppButton
+                  label="Cancel"
+                  variant="outline"
+                  size="md"
+                  onPress={() => setEditModalOpen(false)}
+                  style={{ flex: 1 }}
+                />
+                <AppButton
+                  label="Save"
+                  variant="primary"
+                  size="md"
+                  onPress={handleSaveEdit}
+                  disabled={busy}
+                  style={{ flex: 1 }}
+                />
+              </View>
             </View>
-          </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </Modal>
 
