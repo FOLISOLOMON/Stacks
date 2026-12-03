@@ -51,7 +51,7 @@ import {
   toDateString,
   type Contribution,
 } from '../../domain';
-import { hapticSuccess } from '../../haptics';
+import { hapticSelection, hapticSuccess } from '../../haptics';
 import { ensureNotificationPermission, rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
 
@@ -483,6 +483,23 @@ export default function PlanDetailScreen() {
     const cycleDur = latestCycle?.duration_days ?? 1;
     const completedPct = Math.min(100, Math.round((completedCount / cycleDur) * 100));
 
+    let currentStreak = 0;
+    const streakStartIdx =
+      latestCycle?.status === 'completed'
+        ? daysState.length - 1
+        : currentDayNumber !== null
+        ? todayCompleted
+          ? currentDayNumber - 1
+          : currentDayNumber - 2
+        : -1;
+    for (let i = Math.min(streakStartIdx, daysState.length - 1); i >= 0; i--) {
+      if (daysState[i]?.status === 'completed') {
+        currentStreak += 1;
+      } else {
+        break;
+      }
+    }
+
     const statusLabel = isArchived
       ? 'Archived'
       : isCycleComplete
@@ -534,20 +551,28 @@ export default function PlanDetailScreen() {
               ]}
             >
               <View style={styles.heroTopRow}>
-                <View style={styles.heroStatusPill}>
-                  <View
-                    style={[
-                      styles.heroStatusDot,
-                      {
-                        backgroundColor: isArchived
-                          ? theme.colors.textMuted
-                          : isCycleComplete || isPausedMidCycle
-                          ? theme.colors.accent
-                          : theme.colors.lime,
-                      },
-                    ]}
-                  />
-                  <Text style={styles.heroStatusText}>{statusLabel}</Text>
+                <View style={styles.heroStatusGroup}>
+                  <View style={styles.heroStatusPill}>
+                    <View
+                      style={[
+                        styles.heroStatusDot,
+                        {
+                          backgroundColor: isArchived
+                            ? theme.colors.textMuted
+                            : isCycleComplete || isPausedMidCycle
+                            ? theme.colors.accent
+                            : theme.colors.lime,
+                        },
+                      ]}
+                    />
+                    <Text style={styles.heroStatusText}>{statusLabel}</Text>
+                  </View>
+                  {currentStreak >= 2 ? (
+                    <View style={styles.streakPill}>
+                      <Ionicons name="flame" size={13} color={theme.colors.lime} />
+                      <Text style={styles.streakPillText}>{currentStreak}-day streak</Text>
+                    </View>
+                  ) : null}
                 </View>
                 {latestCycle ? (
                   <Text style={styles.heroMetaRight}>
@@ -1026,6 +1051,55 @@ export default function PlanDetailScreen() {
           {!isFlexArchived ? (
             <View style={[styles.card, theme.shadows.card]}>
               <Text style={styles.cardTitle}>Record a Contribution</Text>
+              <View style={styles.quickChipsRow}>
+                {flex.plan.suggested_amount !== null ? (
+                  <Pressable
+                    style={[
+                      styles.quickChip,
+                      flexAmountText === pesewasToInputString(flex.plan.suggested_amount)
+                        ? styles.quickChipActive
+                        : null,
+                    ]}
+                    onPress={() => {
+                      hapticSelection();
+                      setFlexAmountText(pesewasToInputString(flex.plan.suggested_amount!));
+                    }}
+                  >
+                    <Text
+                      style={[
+                        styles.quickChipText,
+                        flexAmountText === pesewasToInputString(flex.plan.suggested_amount)
+                          ? styles.quickChipTextActive
+                          : null,
+                      ]}
+                    >
+                      Guide · {formatCurrency(flex.plan.suggested_amount)}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {['10', '20', '50', '100'].map((amt) => {
+                  const selected = flexAmountText === amt;
+                  return (
+                    <Pressable
+                      key={amt}
+                      style={[styles.quickChip, selected ? styles.quickChipActive : null]}
+                      onPress={() => {
+                        hapticSelection();
+                        setFlexAmountText(amt);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.quickChipText,
+                          selected ? styles.quickChipTextActive : null,
+                        ]}
+                      >
+                        +GH₵{amt}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <AmountInput
                 label="Amount"
                 value={flexAmountText}
@@ -1263,7 +1337,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
     marginBottom: 14,
+  },
+  heroStatusGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+    flex: 1,
   },
   heroStatusPill: {
     flexDirection: 'row',
@@ -1273,6 +1355,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: theme.radius.full,
+  },
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(198,255,51,0.16)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: theme.radius.full,
+  },
+  streakPillText: {
+    color: theme.colors.lime,
+    fontSize: 11.5,
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
   },
   heroStatusDot: {
     width: 8,
@@ -1288,6 +1385,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.68)',
     fontSize: 12,
     fontFamily: theme.fonts.regular,
+    fontVariant: ['tabular-nums'],
   },
   heroOverline: {
     color: 'rgba(255,255,255,0.72)',
@@ -1385,6 +1483,33 @@ const styles = StyleSheet.create({
     letterSpacing: -0.25,
     color: theme.colors.text,
     marginBottom: 8,
+  },
+  quickChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  quickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  quickChipActive: {
+    backgroundColor: theme.colors.forest,
+    borderColor: theme.colors.forest,
+  },
+  quickChipText: {
+    fontSize: 12.5,
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
+    color: theme.colors.forest,
+  },
+  quickChipTextActive: {
+    color: theme.colors.lime,
   },
   actionsCard: {
     backgroundColor: theme.colors.surface,

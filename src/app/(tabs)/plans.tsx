@@ -3,6 +3,7 @@ import { Link, useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,9 +16,11 @@ import { AppButton } from '../../components/AppButton';
 import { FadeInView } from '../../components/FadeInView';
 import { ScalePressable } from '../../components/ScalePressable';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { listPlanSummaries, type PlanSummary } from '../../db';
+import { SuccessToast } from '../../components/SuccessToast';
+import { listPlanSummaries, recordToday, type PlanSummary } from '../../db';
 import { formatCurrency, formatDisplayDate } from '../../domain';
-import { hapticSelection } from '../../haptics';
+import { hapticSelection, hapticSuccess } from '../../haptics';
+import { rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
 
 type FilterTab = 'all' | 'increasing' | 'flexible';
@@ -73,6 +76,9 @@ export default function PlansTabScreen() {
   const [filter, setFilter] = useState<FilterTab>('all');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastKey, setToastKey] = useState(0);
 
   const load = useCallback(async () => {
     try {
@@ -90,10 +96,46 @@ export default function PlansTabScreen() {
     }, [load])
   );
 
+  const { increasingCount, flexibleCount } = useMemo(() => {
+    let inc = 0;
+    let flex = 0;
+    for (const s of summaries) {
+      if (s.plan.type === 'increasing') inc += 1;
+      else flex += 1;
+    }
+    return { increasingCount: inc, flexibleCount: flex };
+  }, [summaries]);
+
   const filtered = useMemo(() => {
     if (filter === 'all') return summaries;
     return summaries.filter((s) => s.plan.type === filter);
   }, [summaries, filter]);
+
+  async function handleQuickSave(item: PlanSummary) {
+    if (savingPlanId) return;
+    setSavingPlanId(item.plan.id);
+    try {
+      const res = await recordToday(item.plan.id);
+      if (res.status === 'recorded') {
+        await rescheduleAllReminders();
+        await load();
+        hapticSuccess();
+        setToastMsg(`+${formatCurrency(res.scheduledPesewas)} recorded for ${item.plan.name}!`);
+        setToastKey((k) => k + 1);
+        return;
+      }
+      if (res.status === 'already_recorded') {
+        Alert.alert('Already Recorded', `Day ${res.dayNumber} is already recorded today.`);
+      } else {
+        Alert.alert('Cannot Record', res.reason);
+      }
+      await load();
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not record contribution.');
+    } finally {
+      setSavingPlanId(null);
+    }
+  }
 
   return (
     <View style={styles.screen}>
@@ -119,19 +161,25 @@ export default function PlansTabScreen() {
 
       {/* Segmented Filter Pills */}
       <View style={styles.filterRow}>
-        {(['all', 'increasing', 'flexible'] as FilterTab[]).map((tab) => {
-          const active = filter === tab;
+        {(
+          [
+            { key: 'all', label: `All (${summaries.length})` },
+            { key: 'increasing', label: `Increasing (${increasingCount})` },
+            { key: 'flexible', label: `Flexible (${flexibleCount})` },
+          ] as { key: FilterTab; label: string }[]
+        ).map((tab) => {
+          const active = filter === tab.key;
           return (
             <Pressable
-              key={tab}
+              key={tab.key}
               style={[styles.filterPill, active ? styles.filterPillActive : null]}
               onPress={() => {
                 hapticSelection();
-                setFilter(tab);
+                setFilter(tab.key);
               }}
             >
               <Text style={[styles.filterText, active ? styles.filterTextActive : null]}>
-                {tab === 'all' ? 'All Plans' : tab === 'increasing' ? 'Increasing' : 'Flexible'}
+                {tab.label}
               </Text>
             </Pressable>
           );
@@ -183,66 +231,103 @@ export default function PlansTabScreen() {
                   : 0;
               const pct = Math.min(100, Math.round((dayProg / dur) * 100));
 
+              const canQuickSave =
+                item.plan.status === 'active' &&
+                item.latestCycle?.status === 'active' &&
+                item.currentDayNumber !== null &&
+                item.todayExpectedPesewas !== null &&
+                !item.todayCompleted;
+              const isSavingThis = savingPlanId === item.plan.id;
+
               return (
                 <FadeInView key={item.plan.id} delay={stagger}>
-                  <ScalePressable
-                    haptic="light"
-                    contentStyle={[styles.card, theme.shadows.card]}
-                    onPress={() => router.push(`/plans/${item.plan.id}`)}
-                  >
-                    <View style={styles.cardHeader}>
-                      <View style={styles.cardTitleGroup}>
-                        <View style={styles.planIconCircle}>
-                          <Ionicons name="trending-up" size={18} color={theme.colors.forest} />
+                  <View style={[styles.card, theme.shadows.card]}>
+                    <ScalePressable
+                      haptic="light"
+                      onPress={() => router.push(`/plans/${item.plan.id}`)}
+                    >
+                      <View style={styles.cardHeader}>
+                        <View style={styles.cardTitleGroup}>
+                          <View style={styles.planIconCircle}>
+                            <Ionicons name="trending-up" size={18} color={theme.colors.forest} />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.planName} numberOfLines={1}>
+                              {item.plan.name}
+                            </Text>
+                            <Text style={styles.planTypeSub}>Increasing Savings</Text>
+                          </View>
                         </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.planName} numberOfLines={1}>
-                            {item.plan.name}
+                        <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+                          <Text style={[styles.badgeText, { color: badge.color }]}>
+                            {badge.text}
                           </Text>
-                          <Text style={styles.planTypeSub}>Increasing Savings</Text>
                         </View>
                       </View>
-                      <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-                        <Text style={[styles.badgeText, { color: badge.color }]}>
-                          {badge.text}
-                        </Text>
-                      </View>
-                    </View>
 
-                    <AnimatedProgressBar
-                      progress={pct}
-                      height={8}
-                      fillColor={theme.colors.lime}
-                      trackColor={theme.colors.surfaceMuted}
-                      delay={80 + stagger}
-                      style={{ marginBottom: 14 }}
-                    />
+                      <AnimatedProgressBar
+                        progress={pct}
+                        height={8}
+                        fillColor={theme.colors.lime}
+                        trackColor={theme.colors.surfaceMuted}
+                        delay={80 + stagger}
+                        style={{ marginBottom: 14 }}
+                      />
 
-                    <View style={styles.metricsRow}>
-                      <View style={styles.metric}>
-                        <Text style={styles.metricLabel}>Cycle Total</Text>
-                        <Text style={styles.metricValue}>
-                          {formatCurrency(item.cycleTotalPesewas)}
-                        </Text>
-                      </View>
-                      <View style={styles.metric}>
-                        <Text style={styles.metricLabel}>Lifetime</Text>
-                        <Text style={styles.metricValue}>
-                          {formatCurrency(item.lifetimeTotalPesewas)}
-                        </Text>
-                      </View>
-                      {item.todayExpectedPesewas !== null &&
-                      item.plan.status === 'active' &&
-                      item.latestCycle?.status === 'active' ? (
+                      <View style={styles.metricsRow}>
                         <View style={styles.metric}>
-                          <Text style={styles.metricLabel}>Today Target</Text>
-                          <Text style={[styles.metricValue, { color: theme.colors.emerald }]}>
-                            {formatCurrency(item.todayExpectedPesewas)}
+                          <Text style={styles.metricLabel}>Cycle Total</Text>
+                          <Text style={styles.metricValue}>
+                            {formatCurrency(item.cycleTotalPesewas)}
                           </Text>
                         </View>
-                      ) : null}
-                    </View>
-                  </ScalePressable>
+                        <View style={styles.metric}>
+                          <Text style={styles.metricLabel}>Lifetime</Text>
+                          <Text style={styles.metricValue}>
+                            {formatCurrency(item.lifetimeTotalPesewas)}
+                          </Text>
+                        </View>
+                        {item.todayExpectedPesewas !== null &&
+                        item.plan.status === 'active' &&
+                        item.latestCycle?.status === 'active' ? (
+                          <View style={styles.metric}>
+                            <Text style={styles.metricLabel}>Today Target</Text>
+                            <Text style={[styles.metricValue, { color: theme.colors.emerald }]}>
+                              {formatCurrency(item.todayExpectedPesewas)}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </ScalePressable>
+
+                    {canQuickSave && item.todayExpectedPesewas !== null ? (
+                      <View style={styles.quickActionFooter}>
+                        <Text style={styles.quickActionLabel}>
+                          Day {item.currentDayNumber} due today
+                        </Text>
+                        <ScalePressable
+                          haptic="light"
+                          disabled={savingPlanId !== null}
+                          onPress={() => handleQuickSave(item)}
+                          contentStyle={[
+                            styles.quickSavePill,
+                            isSavingThis ? { opacity: 0.7 } : null,
+                          ]}
+                        >
+                          <Ionicons
+                            name="checkmark-circle"
+                            size={15}
+                            color={theme.colors.forest}
+                          />
+                          <Text style={styles.quickSavePillText}>
+                            {isSavingThis
+                              ? 'Saving...'
+                              : `Save ${formatCurrency(item.todayExpectedPesewas)}`}
+                          </Text>
+                        </ScalePressable>
+                      </View>
+                    ) : null}
+                  </View>
                 </FadeInView>
               );
             }
@@ -300,6 +385,8 @@ export default function PlansTabScreen() {
           })
         )}
       </ScrollView>
+
+      <SuccessToast message={toastMsg} triggerKey={toastKey} />
     </View>
   );
 }
@@ -354,6 +441,7 @@ const styles = StyleSheet.create({
   filterText: {
     fontSize: 13,
     fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.textSecondary,
   },
   filterTextActive: {
@@ -444,6 +532,37 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.semibold,
     fontVariant: ['tabular-nums'],
     color: theme.colors.text,
+  },
+  quickActionFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
+    gap: 10,
+  },
+  quickActionLabel: {
+    fontSize: 12.5,
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
+    color: theme.colors.textSecondary,
+  },
+  quickSavePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.lime,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: theme.radius.full,
+  },
+  quickSavePillText: {
+    fontSize: 13,
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
+    color: theme.colors.forest,
   },
   emptyBox: {
     backgroundColor: theme.colors.surface,

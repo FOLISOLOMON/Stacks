@@ -8,12 +8,19 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { FadeInView } from '../../components/FadeInView';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listRecentActivity } from '../../db';
-import { formatCurrency, type ActivityRecord } from '../../domain';
+import {
+  addDays,
+  formatCurrency,
+  formatDisplayDate,
+  toDateString,
+  type ActivityRecord,
+} from '../../domain';
 import { hapticSelection } from '../../haptics';
 import { theme } from '../../theme';
 
@@ -75,6 +82,8 @@ export default function ActivityTabScreen() {
   const router = useRouter();
   const [items, setItems] = useState<ActivityRecord[]>([]);
   const [filter, setFilter] = useState<ActivityFilter>('all');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -95,12 +104,47 @@ export default function ActivityTabScreen() {
   );
 
   const filtered = useMemo(() => {
-    if (filter === 'all') return items;
+    let base = items;
     if (filter === 'reversals') {
-      return items.filter((i) => i.type === 'contribution_reversed');
+      base = base.filter((i) => i.type === 'contribution_reversed');
+    } else if (filter !== 'all') {
+      base = base.filter((i) => i.ref_type === filter);
     }
-    return items.filter((i) => i.ref_type === filter);
-  }, [items, filter]);
+
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (i) => i.ref_name.toLowerCase().includes(q) || i.message.toLowerCase().includes(q)
+    );
+  }, [items, filter, searchQuery]);
+
+  const groupedSections = useMemo(() => {
+    const todayStr = toDateString();
+    const yesterdayStr = addDays(todayStr, -1);
+    const groups = new Map<string, ActivityRecord[]>();
+
+    for (const item of filtered) {
+      const d = new Date(item.at);
+      const dateStr = Number.isNaN(d.getTime()) ? todayStr : toDateString(d);
+      const existing = groups.get(dateStr);
+      if (existing) {
+        existing.push(item);
+      } else {
+        groups.set(dateStr, [item]);
+      }
+    }
+
+    return Array.from(groups.entries()).map(([dateStr, rows]) => ({
+      dateStr,
+      label:
+        dateStr === todayStr
+          ? 'Today'
+          : dateStr === yesterdayStr
+          ? 'Yesterday'
+          : formatDisplayDate(dateStr),
+      rows,
+    }));
+  }, [filtered]);
 
   function handlePress(item: ActivityRecord) {
     if (item.ref_type === 'plan') {
@@ -115,7 +159,47 @@ export default function ActivityTabScreen() {
       <ScreenHeader
         title="Recent Activity"
         subtitle="Audit log of your savings and reversals"
+        rightSlot={
+          <Pressable
+            style={({ pressed }) => [styles.searchCircleBtn, pressed ? { opacity: 0.8 } : null]}
+            onPress={() => {
+              hapticSelection();
+              setSearchOpen((prev) => {
+                if (prev) setSearchQuery('');
+                return !prev;
+              });
+            }}
+          >
+            <Ionicons
+              name={searchOpen ? 'close' : 'search-outline'}
+              size={20}
+              color={theme.colors.forest}
+            />
+          </Pressable>
+        }
       />
+
+      {searchOpen ? (
+        <FadeInView delay={0}>
+          <View style={styles.searchBarWrap}>
+            <Ionicons name="search-outline" size={17} color={theme.colors.textMuted} />
+            <TextInput
+              style={styles.searchInput}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search plans, goals, or notes..."
+              placeholderTextColor={theme.colors.textMuted}
+              autoFocus
+              returnKeyType="search"
+            />
+            {searchQuery.length > 0 ? (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+        </FadeInView>
+      ) : null}
 
       <View style={styles.filterRow}>
         {(
@@ -163,57 +247,71 @@ export default function ActivityTabScreen() {
           <FadeInView delay={40}>
             <View style={[styles.emptyBox, theme.shadows.card]}>
               <View style={styles.emptyIconCircle}>
-                <Ionicons name="receipt-outline" size={26} color={theme.colors.forest} />
+                <Ionicons
+                  name={searchQuery.trim().length > 0 ? 'search-outline' : 'receipt-outline'}
+                  size={26}
+                  color={theme.colors.forest}
+                />
               </View>
-              <Text style={styles.emptyTitle}>No activity yet</Text>
+              <Text style={styles.emptyTitle}>
+                {searchQuery.trim().length > 0 ? 'No matching activity' : 'No activity yet'}
+              </Text>
               <Text style={styles.emptyText}>
-                Actions across your savings plans and goals will appear here.
+                {searchQuery.trim().length > 0
+                  ? 'Try a different plan name, goal name, or keyword.'
+                  : 'Actions across your savings plans and goals will appear here.'}
               </Text>
             </View>
           </FadeInView>
         ) : (
-          <FadeInView delay={40}>
-            <View style={[styles.listCard, theme.shadows.card]}>
-              {filtered.map((item, idx) => {
-                const vis = getRowVisuals(item);
-                const isLast = idx === filtered.length - 1;
-                return (
-                  <Pressable
-                    key={item.id}
-                    style={({ pressed }) => [
-                      styles.row,
-                      !isLast ? styles.rowBorder : null,
-                      pressed ? { backgroundColor: theme.colors.surfaceMuted } : null,
-                    ]}
-                    onPress={() => handlePress(item)}
-                  >
-                    <View style={[styles.iconCircle, { backgroundColor: vis.bg }]}>
-                      <Ionicons name={vis.icon} size={20} color={vis.color} />
-                    </View>
-                    <View style={styles.rowBody}>
-                      <Text style={styles.refName} numberOfLines={1}>
-                        {item.ref_name}
-                      </Text>
-                      <Text style={styles.message}>{item.message}</Text>
-                      <Text style={styles.time}>
-                        {new Date(item.at).toLocaleString()}
-                      </Text>
-                    </View>
-                    <View style={styles.rowRight}>
-                      <Text style={[styles.tagText, { color: vis.tagColor }]}>
-                        {vis.tag}
-                      </Text>
-                      {item.amount_pesewas !== null ? (
-                        <Text style={styles.amountText}>
-                          {formatCurrency(Math.abs(item.amount_pesewas))}
+          groupedSections.map((section, sIdx) => (
+            <FadeInView key={section.dateStr} delay={Math.min(sIdx * 40, 160)}>
+              <Text style={styles.dateSectionHeader}>{section.label}</Text>
+              <View style={[styles.listCard, theme.shadows.card]}>
+                {section.rows.map((item, idx) => {
+                  const vis = getRowVisuals(item);
+                  const isLast = idx === section.rows.length - 1;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      style={({ pressed }) => [
+                        styles.row,
+                        !isLast ? styles.rowBorder : null,
+                        pressed ? { backgroundColor: theme.colors.surfaceMuted } : null,
+                      ]}
+                      onPress={() => handlePress(item)}
+                    >
+                      <View style={[styles.iconCircle, { backgroundColor: vis.bg }]}>
+                        <Ionicons name={vis.icon} size={20} color={vis.color} />
+                      </View>
+                      <View style={styles.rowBody}>
+                        <Text style={styles.refName} numberOfLines={1}>
+                          {item.ref_name}
                         </Text>
-                      ) : null}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </FadeInView>
+                        <Text style={styles.message}>{item.message}</Text>
+                        <Text style={styles.time}>
+                          {new Date(item.at).toLocaleTimeString([], {
+                            hour: 'numeric',
+                            minute: '2-digit',
+                          })}
+                        </Text>
+                      </View>
+                      <View style={styles.rowRight}>
+                        <Text style={[styles.tagText, { color: vis.tagColor }]}>
+                          {vis.tag}
+                        </Text>
+                        {item.amount_pesewas !== null ? (
+                          <Text style={styles.amountText}>
+                            {formatCurrency(Math.abs(item.amount_pesewas))}
+                          </Text>
+                        ) : null}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </FadeInView>
+          ))
         )}
       </ScrollView>
     </View>
@@ -224,6 +322,33 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bg,
+  },
+  searchCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#EEF2EF',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  searchBarWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginHorizontal: theme.spacing.lg,
+    marginBottom: theme.spacing.sm,
+    paddingHorizontal: 14,
+    height: 44,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: theme.fonts.regular,
+    color: theme.colors.text,
   },
   filterRow: {
     flexDirection: 'row',
@@ -258,12 +383,22 @@ const styles = StyleSheet.create({
   loader: {
     marginTop: 48,
   },
+  dateSectionHeader: {
+    fontSize: 12.5,
+    fontFamily: theme.fonts.semibold,
+    color: theme.colors.textSecondary,
+    letterSpacing: 0.2,
+    marginBottom: 8,
+    marginTop: 4,
+    paddingHorizontal: 2,
+  },
   listCard: {
     backgroundColor: theme.colors.surface,
     borderRadius: 22,
     borderWidth: 1,
     borderColor: theme.colors.border,
     overflow: 'hidden',
+    marginBottom: 14,
   },
   row: {
     flexDirection: 'row',

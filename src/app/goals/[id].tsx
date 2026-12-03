@@ -36,7 +36,7 @@ import {
   pesewasToInputString,
   type Contribution,
 } from '../../domain';
-import { hapticSuccess } from '../../haptics';
+import { hapticSelection, hapticSuccess } from '../../haptics';
 import { theme } from '../../theme';
 
 export default function GoalDetailScreen() {
@@ -348,6 +348,30 @@ export default function GoalDetailScreen() {
           {!isArchived ? (
             <View style={[styles.card, theme.shadows.card]}>
               <Text style={styles.cardTitle}>Record Towards This Goal</Text>
+              <View style={styles.quickChipsRow}>
+                {['20', '50', '100', '200'].map((amt) => {
+                  const selected = amountText === amt;
+                  return (
+                    <Pressable
+                      key={amt}
+                      style={[styles.quickChip, selected ? styles.quickChipActive : null]}
+                      onPress={() => {
+                        hapticSelection();
+                        setAmountText(amt);
+                      }}
+                    >
+                      <Text
+                        style={[
+                          styles.quickChipText,
+                          selected ? styles.quickChipTextActive : null,
+                        ]}
+                      >
+                        +GH₵{amt}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
               <AmountInput
                 label="Amount"
                 value={amountText}
@@ -651,6 +675,33 @@ const styles = StyleSheet.create({
     letterSpacing: -0.25,
     color: theme.colors.text,
     marginBottom: 12,
+  },
+  quickChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 12,
+  },
+  quickChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  quickChipActive: {
+    backgroundColor: theme.colors.forest,
+    borderColor: theme.colors.forest,
+  },
+  quickChipText: {
+    fontSize: 12.5,
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
+    color: theme.colors.forest,
+  },
+  quickChipTextActive: {
+    color: theme.colors.lime,
   },
   label: {
     fontSize: 13,

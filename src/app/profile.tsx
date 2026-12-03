@@ -20,6 +20,7 @@ import { exportBackupFile, pickAndParseBackupFile } from '../backup';
 import { AppButton } from '../components/AppButton';
 import { FadeInView } from '../components/FadeInView';
 import { ScreenHeader } from '../components/ScreenHeader';
+import { StackzLogoSvg } from '../components/StackzLogoSvg';
 import { SuccessToast } from '../components/SuccessToast';
 import {
   getProfile,
@@ -491,6 +492,13 @@ export default function ProfileScreen() {
             </Pressable>
           </View>
         </FadeInView>
+
+        <FadeInView delay={200}>
+          <View style={styles.brandFooter}>
+            <StackzLogoSvg size={28} />
+            <Text style={styles.brandFooterText}>STACKZ · v1.0.0</Text>
+          </View>
+        </FadeInView>
       </ScrollView>
 
       {/* Edit Name Modal */}
@@ -740,5 +748,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     marginTop: 16,
+  },
+  brandFooter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 4,
+    paddingBottom: 8,
+  },
+  brandFooterText: {
+    fontSize: 12,
+    fontFamily: theme.fonts.medium,
+    color: theme.colors.textMuted,
+    marginTop: 6,
+    letterSpacing: 0.4,
   },
 });
