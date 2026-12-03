@@ -123,29 +123,23 @@ export function AnimatedSearchDrawer({
     outputRange: [-originDropOffset - (BAR_HEIGHT - BUTTON_SIZE) / 2, 0],
   });
 
-  const circleOpacity = active
-    ? expandAnim.interpolate({
-        inputRange: [0, 0.25],
-        outputRange: [1, 0],
-        extrapolate: 'clamp',
-      })
-    : 0;
+  const circleOpacity = expandAnim.interpolate({
+    inputRange: [0, 0.25],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
 
-  const barOpacity = active
-    ? expandAnim.interpolate({
-        inputRange: [0, 0.16],
-        outputRange: [0, 1],
-        extrapolate: 'clamp',
-      })
-    : 0;
+  const barOpacity = expandAnim.interpolate({
+    inputRange: [0, 0.16],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
 
-  const controlsOpacity = active
-    ? expandAnim.interpolate({
-        inputRange: [0.4, 1],
-        outputRange: [0, 1],
-        extrapolate: 'clamp',
-      })
-    : 0;
+  const controlsOpacity = expandAnim.interpolate({
+    inputRange: [0.4, 1],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
 
   const barTranslateX = expandAnim.interpolate({
     inputRange: [0, 1],
@@ -168,85 +162,88 @@ export function AnimatedSearchDrawer({
       pointerEvents={active ? 'box-none' : 'none'}
       style={[styles.anchor, { marginHorizontal }]}
     >
-      {/* Layer 1A: Detaching header circle */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.detachingCircle,
-          {
-            right: originRightOffset,
-            opacity: circleOpacity,
-            transform: [{ translateY: circleTranslateY }],
-          },
-        ]}
-      />
+      {active ? (
+        <>
+          {/* Layer 1A: Detaching header circle */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.detachingCircle,
+              {
+                right: originRightOffset,
+                opacity: circleOpacity,
+                transform: [{ translateY: circleTranslateY }],
+              },
+            ]}
+          />
 
-      {/* Layer 1B: GPU-expanding pill background */}
-      <Animated.View
-        pointerEvents={visible ? 'auto' : 'none'}
-        style={[
-          styles.expandingBar,
-          theme.shadows.card,
-          {
-            opacity: barOpacity,
-            transform: [
-              { translateY: barTranslateY },
-              { translateX: barTranslateX },
-              { scaleX: barScaleX },
-            ],
-          },
-        ]}
-      />
+          {/* Layer 1B: GPU-expanding pill background */}
+          <Animated.View
+            pointerEvents={visible ? 'auto' : 'none'}
+            style={[
+              styles.expandingBar,
+              theme.shadows.card,
+              {
+                opacity: barOpacity,
+                transform: [
+                  { translateY: barTranslateY },
+                  { translateX: barTranslateX },
+                  { scaleX: barScaleX },
+                ],
+              },
+            ]}
+          />
 
-      {/* Layer 2: Same single search icon sliding cleanly */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.iconBox,
-          {
-            opacity: active ? 1 : 0,
-            transform: [{ translateY: circleTranslateY }, { translateX: iconTranslateX }],
-          },
-        ]}
-      >
-        <Ionicons name="search-outline" size={20} color={theme.colors.forest} />
-      </Animated.View>
+          {/* Layer 2: Same single search icon sliding cleanly */}
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.iconBox,
+              {
+                transform: [{ translateY: circleTranslateY }, { translateX: iconTranslateX }],
+              },
+            ]}
+          >
+            <Ionicons name="search-outline" size={20} color={theme.colors.forest} />
+          </Animated.View>
 
-      {/* Layer 3: Text input + clear + close controls */}
-      <Animated.View
-        pointerEvents={visible ? 'auto' : 'none'}
-        style={[
-          styles.inputRow,
-          {
-            opacity: controlsOpacity,
-            transform: [{ translateY: barTranslateY }],
-          },
-        ]}
-      >
-        <TextInput
-          ref={inputRef}
-          style={styles.input}
-          value={value}
-          onChangeText={onChangeText}
-          placeholder={placeholder}
-          placeholderTextColor={theme.colors.textMuted}
-          editable={visible}
-          returnKeyType="search"
-        />
-        {value.length > 0 && visible ? (
-          <Pressable onPress={() => onChangeText('')} hitSlop={8}>
-            <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
-          </Pressable>
-        ) : null}
-        <Pressable
-          style={({ pressed }) => [styles.closeBtn, pressed ? { opacity: 0.75 } : null]}
-          onPress={onClose}
-          hitSlop={6}
-          disabled={!visible}
-        >
-          <Ionicons name="close" size={16} color={theme.colors.forest} />
-        </Pressable>
-      </Animated.View>
+          {/* Layer 3: Text input + clear + close controls */}
+          <Animated.View
+            pointerEvents={visible ? 'auto' : 'none'}
+            style={[
+              styles.inputRow,
+              {
+                opacity: controlsOpacity,
+                transform: [{ translateY: barTranslateY }],
+              },
+            ]}
+          >
+            <TextInput
+              ref={inputRef}
+              style={styles.input}
+              value={value}
+              onChangeText={onChangeText}
+              placeholder={placeholder}
+              placeholderTextColor={theme.colors.textMuted}
+              editable={visible}
+              returnKeyType="search"
+            />
+            {value.length > 0 && visible ? (
+              <Pressable onPress={() => onChangeText('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ) : null}
+            <Pressable
+              style={({ pressed }) => [styles.closeBtn, pressed ? { opacity: 0.75 } : null]}
+              onPress={onClose}
+              hitSlop={6}
+              disabled={!visible}
+            >
+              <Ionicons name="close" size={16} color={theme.colors.forest} />
+            </Pressable>
+          </Animated.View>
+        </>
+      ) : null}
     </View>
   );
 }
