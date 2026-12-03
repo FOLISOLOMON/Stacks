@@ -54,17 +54,18 @@ export function AnimatedSearchDrawer({
   useEffect(() => {
     if (visible) {
       hasOpenedRef.current = true;
-      const anim = Animated.sequence([
-        Animated.timing(dropAnim, {
+      const anim = Animated.stagger(115, [
+        Animated.spring(dropAnim, {
           toValue: 1,
-          duration: 230,
-          easing: Easing.bezier(0.22, 1, 0.36, 1),
+          damping: 16,
+          stiffness: 175,
+          mass: 0.95,
           useNativeDriver: true,
         }),
         Animated.spring(expandAnim, {
           toValue: 1,
-          damping: 22,
-          stiffness: 240,
+          damping: 18,
+          stiffness: 200,
           mass: 0.9,
           useNativeDriver: true,
         }),
@@ -84,17 +85,17 @@ export function AnimatedSearchDrawer({
     }
 
     inputRef.current?.blur();
-    const anim = Animated.sequence([
+    const anim = Animated.stagger(95, [
       Animated.timing(expandAnim, {
         toValue: 0,
-        duration: 175,
-        easing: Easing.bezier(0.4, 0, 0.2, 1),
+        duration: 190,
+        easing: Easing.bezier(0.32, 0, 0.2, 1),
         useNativeDriver: true,
       }),
       Animated.timing(dropAnim, {
         toValue: 0,
-        duration: 210,
-        easing: Easing.bezier(0.4, 0, 0.2, 1),
+        duration: 240,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
         useNativeDriver: true,
       }),
     ]);
@@ -156,6 +157,24 @@ export function AnimatedSearchDrawer({
     outputRange: [iconCollapsedX, 0],
   });
 
+  const circleScale = dropAnim.interpolate({
+    inputRange: [0, 0.45, 1],
+    outputRange: [1, 1.12, 1],
+    extrapolate: 'clamp',
+  });
+
+  const iconRotate = dropAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['0deg', '-14deg', '0deg'],
+    extrapolate: 'clamp',
+  });
+
+  const barScaleY = expandAnim.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: [0.88, 1.02, 1],
+    extrapolate: 'clamp',
+  });
+
   return (
     <View
       onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
@@ -172,7 +191,7 @@ export function AnimatedSearchDrawer({
               {
                 right: originRightOffset,
                 opacity: circleOpacity,
-                transform: [{ translateY: circleTranslateY }],
+                transform: [{ translateY: circleTranslateY }, { scale: circleScale }],
               },
             ]}
           />
@@ -189,6 +208,7 @@ export function AnimatedSearchDrawer({
                   { translateY: barTranslateY },
                   { translateX: barTranslateX },
                   { scaleX: barScaleX },
+                  { scaleY: barScaleY },
                 ],
               },
             ]}
@@ -200,7 +220,12 @@ export function AnimatedSearchDrawer({
             style={[
               styles.iconBox,
               {
-                transform: [{ translateY: circleTranslateY }, { translateX: iconTranslateX }],
+                transform: [
+                  { translateY: circleTranslateY },
+                  { translateX: iconTranslateX },
+                  { scale: circleScale },
+                  { rotate: iconRotate },
+                ],
               },
             ]}
           >
