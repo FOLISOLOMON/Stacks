@@ -4,6 +4,12 @@
     "slug": "stackz",
     "scheme": "stackz",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/95183aa8-5a08-4ef0-8e11-7090e373a554"
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

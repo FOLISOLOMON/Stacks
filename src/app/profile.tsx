@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Notifications from 'expo-notifications';
+import * as Updates from 'expo-updates';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
@@ -49,6 +50,7 @@ export default function ProfileScreen() {
   const [nameInput, setNameInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastKey, setToastKey] = useState(0);
 
@@ -206,6 +208,48 @@ export default function ProfileScreen() {
       );
     } finally {
       setBackupBusy(false);
+    }
+  }
+
+  async function handleCheckForUpdates() {
+    if (checkingUpdate) return;
+    if (__DEV__ || !Updates.isEnabled) {
+      Alert.alert(
+        'Standalone Build Required',
+        'Over-the-air updates check automatically on installed STACKZ APK builds.'
+      );
+      return;
+    }
+
+    setCheckingUpdate(true);
+    try {
+      const check = await Updates.checkForUpdateAsync();
+      if (check.isAvailable) {
+        await Updates.fetchUpdateAsync();
+        hapticSuccess();
+        Alert.alert(
+          'Update Ready',
+          'A newer version of STACKZ has been downloaded. Restart now to apply it?',
+          [
+            { text: 'Later', style: 'cancel' },
+            {
+              text: 'Restart Now',
+              onPress: () => {
+                Updates.reloadAsync().catch(() => {});
+              },
+            },
+          ]
+        );
+      } else {
+        showToast('STACKZ is up to date!');
+      }
+    } catch (err) {
+      Alert.alert(
+        'Update Check Failed',
+        err instanceof Error ? err.message : 'Check your internet connection and try again.'
+      );
+    } finally {
+      setCheckingUpdate(false);
     }
   }
 
@@ -399,11 +443,7 @@ export default function ProfileScreen() {
             </Pressable>
 
             <Pressable
-              style={({ pressed }) => [
-                styles.row,
-                styles.rowLast,
-                pressed ? styles.rowPressed : null,
-              ]}
+              style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
               onPress={handleRestoreBackup}
               disabled={backupBusy}
             >
@@ -419,6 +459,35 @@ export default function ProfileScreen() {
                 </View>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.row,
+                styles.rowLast,
+                pressed ? styles.rowPressed : null,
+              ]}
+              onPress={handleCheckForUpdates}
+              disabled={checkingUpdate}
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.accentLight }]}>
+                  <Ionicons name="refresh-circle-outline" size={19} color={theme.colors.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>
+                    {checkingUpdate ? 'Checking for Updates...' : 'Check for App Updates'}
+                  </Text>
+                  <Text style={styles.rowSub}>
+                    Download the latest STACKZ improvements over-the-air
+                  </Text>
+                </View>
+              </View>
+              {checkingUpdate ? (
+                <ActivityIndicator size="small" color={theme.colors.forest} />
+              ) : (
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              )}
             </Pressable>
           </View>
         </FadeInView>
