@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { Tabs } from 'expo-router';
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { hapticLight } from '../haptics';
 import { theme } from '../theme';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -15,6 +16,74 @@ const TAB_ICONS: Record<string, { active: IoniconName; inactive: IoniconName }> 
   activity: { active: 'receipt', inactive: 'receipt-outline' },
 };
 
+const PILL_WIDTH = 64;
+const BAR_PAD_H = 10;
+
+interface TabBarItemProps {
+  isFocused: boolean;
+  icons: { active: IoniconName; inactive: IoniconName };
+  accessibilityLabel: string;
+  onPress: () => void;
+  onLongPress: () => void;
+}
+
+function TabBarItem({
+  isFocused,
+  icons,
+  accessibilityLabel,
+  onPress,
+  onLongPress,
+}: TabBarItemProps) {
+  const [iconScale] = useState(() => new Animated.Value(1));
+
+  useEffect(() => {
+    if (isFocused) {
+      iconScale.setValue(0.86);
+      Animated.spring(iconScale, {
+        toValue: 1,
+        tension: 180,
+        friction: 8,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [isFocused, iconScale]);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={isFocused ? { selected: true } : {}}
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      onPressIn={() => {
+        Animated.spring(iconScale, {
+          toValue: 0.86,
+          speed: 40,
+          bounciness: 4,
+          useNativeDriver: true,
+        }).start();
+      }}
+      onPressOut={() => {
+        Animated.spring(iconScale, {
+          toValue: 1,
+          speed: 24,
+          bounciness: 8,
+          useNativeDriver: true,
+        }).start();
+      }}
+      style={styles.tabItem}
+    >
+      <Animated.View style={{ transform: [{ scale: iconScale }] }}>
+        <Ionicons
+          name={isFocused ? icons.active : icons.inactive}
+          size={23}
+          color={isFocused ? theme.colors.forest : '#FFFFFF'}
+        />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 export function FloatingTabBar({
   state,
   descriptors,
@@ -23,10 +92,44 @@ export function FloatingTabBar({
   insets,
 }: ExpoTabBarProps) {
   const bottomOffset = Math.max(insets.bottom, 12) + 8;
+  const [barWidth, setBarWidth] = useState(0);
+  const [indicatorX] = useState(() => new Animated.Value(0));
+  const hasLaidOutRef = useRef(false);
+
+  useEffect(() => {
+    if (barWidth <= 0 || state.routes.length === 0) return;
+    const slotWidth = (barWidth - BAR_PAD_H * 2) / state.routes.length;
+    const targetX = BAR_PAD_H + state.index * slotWidth + (slotWidth - PILL_WIDTH) / 2;
+
+    if (!hasLaidOutRef.current) {
+      indicatorX.setValue(targetX);
+      hasLaidOutRef.current = true;
+    } else {
+      Animated.spring(indicatorX, {
+        toValue: targetX,
+        tension: 120,
+        friction: 14,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [barWidth, state.index, state.routes.length, indicatorX]);
 
   return (
     <View style={[styles.wrapper, { bottom: bottomOffset }]} pointerEvents="box-none">
-      <View style={[styles.pillBar, theme.shadows.floating]}>
+      <View
+        style={[styles.pillBar, theme.shadows.floating]}
+        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+      >
+        {barWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.activeIndicator,
+              { transform: [{ translateX: indicatorX }] },
+            ]}
+          />
+        ) : null}
+
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
@@ -42,6 +145,7 @@ export function FloatingTabBar({
               canPreventDefault: true,
             });
             if (!isFocused && !event.defaultPrevented) {
+              hapticLight();
               navigateToTab(route.key);
             }
           };
@@ -54,25 +158,14 @@ export function FloatingTabBar({
           };
 
           return (
-            <Pressable
+            <TabBarItem
               key={route.key}
-              accessibilityRole="button"
-              accessibilityState={isFocused ? { selected: true } : {}}
+              isFocused={isFocused}
+              icons={icons}
               accessibilityLabel={options.tabBarAccessibilityLabel ?? route.name}
               onPress={onPress}
               onLongPress={onLongPress}
-              style={({ pressed }) => [
-                styles.tabItem,
-                isFocused ? styles.tabItemActive : null,
-                pressed ? { opacity: 0.85 } : null,
-              ]}
-            >
-              <Ionicons
-                name={isFocused ? icons.active : icons.inactive}
-                size={23}
-                color={isFocused ? theme.colors.forest : '#FFFFFF'}
-              />
-            </Pressable>
+            />
           );
         })}
       </View>
@@ -94,17 +187,23 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: 10,
+    paddingHorizontal: BAR_PAD_H,
+    position: 'relative',
+  },
+  activeIndicator: {
+    position: 'absolute',
+    left: 0,
+    top: 9,
+    width: PILL_WIDTH,
+    height: 50,
+    borderRadius: 26,
+    backgroundColor: theme.colors.lime,
   },
   tabItem: {
-    width: 64,
+    flex: 1,
     height: 50,
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tabItemActive: {
-    backgroundColor: theme.colors.lime,
   },
 });

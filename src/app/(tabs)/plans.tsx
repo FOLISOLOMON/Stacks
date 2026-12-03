@@ -10,11 +10,15 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
 import { AppButton } from '../../components/AppButton';
+import { FadeInView } from '../../components/FadeInView';
 import { FooterNote } from '../../components/FooterNote';
+import { ScalePressable } from '../../components/ScalePressable';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listPlanSummaries, type PlanSummary } from '../../db';
 import { formatCurrency, formatDisplayDate } from '../../domain';
+import { hapticSelection } from '../../haptics';
 import { theme } from '../../theme';
 
 type FilterTab = 'all' | 'increasing' | 'flexible';
@@ -122,7 +126,10 @@ export default function PlansTabScreen() {
             <Pressable
               key={tab}
               style={[styles.filterPill, active ? styles.filterPillActive : null]}
-              onPress={() => setFilter(tab)}
+              onPress={() => {
+                hapticSelection();
+                setFilter(tab);
+              }}
             >
               <Text style={[styles.filterText, active ? styles.filterTextActive : null]}>
                 {tab === 'all' ? 'All Plans' : tab === 'increasing' ? 'Increasing' : 'Flexible'}
@@ -164,7 +171,8 @@ export default function PlansTabScreen() {
             />
           </View>
         ) : (
-          filtered.map((item) => {
+          filtered.map((item, idx) => {
+            const stagger = Math.min(idx * 45, 225);
             if (item.plan.type === 'increasing') {
               const badge = getIncreasingBadge(item);
               const dur = item.latestCycle?.duration_days ?? 30;
@@ -177,117 +185,118 @@ export default function PlansTabScreen() {
               const pct = Math.min(100, Math.round((dayProg / dur) * 100));
 
               return (
-                <Pressable
-                  key={item.plan.id}
-                  style={({ pressed }) => [
-                    styles.card,
-                    theme.shadows.card,
-                    pressed ? styles.pressed : null,
-                  ]}
+                <FadeInView key={item.plan.id} delay={stagger}>
+                  <ScalePressable
+                    haptic="light"
+                    contentStyle={[styles.card, theme.shadows.card]}
+                    onPress={() => router.push(`/plans/${item.plan.id}`)}
+                  >
+                    <View style={styles.cardHeader}>
+                      <View style={styles.cardTitleGroup}>
+                        <View style={styles.planIconCircle}>
+                          <Ionicons name="trending-up" size={18} color={theme.colors.forest} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.planName} numberOfLines={1}>
+                            {item.plan.name}
+                          </Text>
+                          <Text style={styles.planTypeSub}>Increasing Savings</Text>
+                        </View>
+                      </View>
+                      <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+                        <Text style={[styles.badgeText, { color: badge.color }]}>
+                          {badge.text}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <AnimatedProgressBar
+                      progress={pct}
+                      height={8}
+                      fillColor={theme.colors.lime}
+                      trackColor={theme.colors.surfaceMuted}
+                      delay={80 + stagger}
+                      style={{ marginBottom: 14 }}
+                    />
+
+                    <View style={styles.metricsRow}>
+                      <View style={styles.metric}>
+                        <Text style={styles.metricLabel}>Cycle Total</Text>
+                        <Text style={styles.metricValue}>
+                          {formatCurrency(item.cycleTotalPesewas)}
+                        </Text>
+                      </View>
+                      <View style={styles.metric}>
+                        <Text style={styles.metricLabel}>Lifetime</Text>
+                        <Text style={styles.metricValue}>
+                          {formatCurrency(item.lifetimeTotalPesewas)}
+                        </Text>
+                      </View>
+                      {item.todayExpectedPesewas !== null &&
+                      item.plan.status === 'active' &&
+                      item.latestCycle?.status === 'active' ? (
+                        <View style={styles.metric}>
+                          <Text style={styles.metricLabel}>Today Target</Text>
+                          <Text style={[styles.metricValue, { color: theme.colors.emerald }]}>
+                            {formatCurrency(item.todayExpectedPesewas)}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </ScalePressable>
+                </FadeInView>
+              );
+            }
+
+            return (
+              <FadeInView key={item.plan.id} delay={stagger}>
+                <ScalePressable
+                  haptic="light"
+                  contentStyle={[styles.card, theme.shadows.card]}
                   onPress={() => router.push(`/plans/${item.plan.id}`)}
                 >
                   <View style={styles.cardHeader}>
                     <View style={styles.cardTitleGroup}>
-                      <View style={styles.planIconCircle}>
-                        <Ionicons name="trending-up" size={18} color={theme.colors.forest} />
+                      <View
+                        style={[
+                          styles.planIconCircle,
+                          { backgroundColor: theme.colors.surfaceMuted },
+                        ]}
+                      >
+                        <Ionicons name="wallet-outline" size={18} color={theme.colors.emerald} />
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.planName} numberOfLines={1}>
                           {item.plan.name}
                         </Text>
-                        <Text style={styles.planTypeSub}>Increasing Savings</Text>
+                        <Text style={styles.planTypeSub}>Flexible Savings</Text>
                       </View>
                     </View>
-                    <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-                      <Text style={[styles.badgeText, { color: badge.color }]}>
-                        {badge.text}
+                    <View style={[styles.badge, { backgroundColor: theme.colors.surfaceMuted }]}>
+                      <Text style={[styles.badgeText, { color: theme.colors.textSecondary }]}>
+                        Unrestricted
                       </Text>
                     </View>
-                  </View>
-
-                  <View style={styles.progressTrack}>
-                    <View style={[styles.progressFill, { width: `${pct}%` }]} />
                   </View>
 
                   <View style={styles.metricsRow}>
                     <View style={styles.metric}>
-                      <Text style={styles.metricLabel}>Cycle Total</Text>
-                      <Text style={styles.metricValue}>
-                        {formatCurrency(item.cycleTotalPesewas)}
-                      </Text>
-                    </View>
-                    <View style={styles.metric}>
-                      <Text style={styles.metricLabel}>Lifetime</Text>
+                      <Text style={styles.metricLabel}>Accumulated Total</Text>
                       <Text style={styles.metricValue}>
                         {formatCurrency(item.lifetimeTotalPesewas)}
                       </Text>
                     </View>
-                    {item.todayExpectedPesewas !== null &&
-                    item.plan.status === 'active' &&
-                    item.latestCycle?.status === 'active' ? (
+                    {item.plan.suggested_amount !== null ? (
                       <View style={styles.metric}>
-                        <Text style={styles.metricLabel}>Today Target</Text>
-                        <Text style={[styles.metricValue, { color: theme.colors.emerald }]}>
-                          {formatCurrency(item.todayExpectedPesewas)}
+                        <Text style={styles.metricLabel}>Suggested Guide</Text>
+                        <Text style={styles.metricValue}>
+                          {formatCurrency(item.plan.suggested_amount)}
                         </Text>
                       </View>
                     ) : null}
                   </View>
-                </Pressable>
-              );
-            }
-
-            return (
-              <Pressable
-                key={item.plan.id}
-                style={({ pressed }) => [
-                  styles.card,
-                  theme.shadows.card,
-                  pressed ? styles.pressed : null,
-                ]}
-                onPress={() => router.push(`/plans/${item.plan.id}`)}
-              >
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardTitleGroup}>
-                    <View
-                      style={[
-                        styles.planIconCircle,
-                        { backgroundColor: theme.colors.surfaceMuted },
-                      ]}
-                    >
-                      <Ionicons name="wallet-outline" size={18} color={theme.colors.emerald} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.planName} numberOfLines={1}>
-                        {item.plan.name}
-                      </Text>
-                      <Text style={styles.planTypeSub}>Flexible Savings</Text>
-                    </View>
-                  </View>
-                  <View style={[styles.badge, { backgroundColor: theme.colors.surfaceMuted }]}>
-                    <Text style={[styles.badgeText, { color: theme.colors.textSecondary }]}>
-                      Unrestricted
-                    </Text>
-                  </View>
-                </View>
-
-                <View style={styles.metricsRow}>
-                  <View style={styles.metric}>
-                    <Text style={styles.metricLabel}>Accumulated Total</Text>
-                    <Text style={styles.metricValue}>
-                      {formatCurrency(item.lifetimeTotalPesewas)}
-                    </Text>
-                  </View>
-                  {item.plan.suggested_amount !== null ? (
-                    <View style={styles.metric}>
-                      <Text style={styles.metricLabel}>Suggested Guide</Text>
-                      <Text style={styles.metricValue}>
-                        {formatCurrency(item.plan.suggested_amount)}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
-              </Pressable>
+                </ScalePressable>
+              </FadeInView>
             );
           })
         )}

@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Modal,
+  Animated,
+  Easing,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -13,7 +14,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AnimatedBottomSheet } from '../../components/AnimatedBottomSheet';
+import { FadeInView } from '../../components/FadeInView';
 import { FooterNote } from '../../components/FooterNote';
+import { ScalePressable } from '../../components/ScalePressable';
+import { hapticSelection } from '../../haptics';
 import {
   getProfile,
   listGoals,
@@ -98,6 +103,30 @@ export default function DashboardScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [remindersModalOpen, setRemindersModalOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [pulseAnim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 1100,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0,
+          duration: 1100,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [pulseAnim]);
 
   const load = useCallback(async () => {
     try {
@@ -180,6 +209,7 @@ export default function DashboardScreen() {
   const todayFormatted = formatDisplayDate(toDateString());
 
   function handleToggleSearch() {
+    hapticSelection();
     if (searchOpen) {
       setSearchOpen(false);
       setSearchQuery('');
@@ -253,22 +283,24 @@ export default function DashboardScreen() {
 
         {/* Collapsible Pill Search Bar */}
         {searchOpen ? (
-          <View style={[styles.searchBar, theme.shadows.card]}>
-            <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search plans, goals, activity..."
-              placeholderTextColor={theme.colors.textMuted}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoFocus
-            />
-            {searchQuery.length > 0 ? (
-              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
-              </Pressable>
-            ) : null}
-          </View>
+          <FadeInView distance={-8} duration={180}>
+            <View style={[styles.searchBar, theme.shadows.card]}>
+              <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search plans, goals, activity..."
+                placeholderTextColor={theme.colors.textMuted}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                autoFocus
+              />
+              {searchQuery.length > 0 ? (
+                <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+                </Pressable>
+              ) : null}
+            </View>
+          </FadeInView>
         ) : null}
 
         {query.length > 0 ? (
@@ -327,344 +359,351 @@ export default function DashboardScreen() {
         ) : (
           <>
             {/* Deep Forest Green Hero Focus Card */}
-            <View style={[styles.heroCard, theme.shadows.floating]}>
-              <View style={styles.heroTopRow}>
-                <View style={styles.heroBadge}>
-                  <View style={styles.heroLiveDot} />
-                  <Text style={styles.heroBadgeText}>Today&apos;s Focus</Text>
-                </View>
-                <Text style={styles.heroDate}>{todayFormatted}</Text>
-              </View>
-
-              {loading ? (
-                <ActivityIndicator
-                  color={theme.colors.lime}
-                  style={{ marginVertical: theme.spacing.md, alignSelf: 'flex-start' }}
-                />
-              ) : pendingTodayPlans.length > 0 ? (
-                <>
-                  <Text style={styles.heroHeadline}>
-                    <Text style={styles.heroHighlight}>
-                      {pendingTodayPlans.length}{' '}
-                      {pendingTodayPlans.length === 1 ? 'daily target' : 'daily targets'}
-                    </Text>{' '}
-                    ready to record today
-                  </Text>
-                  <View style={styles.heroQuickList}>
-                    {pendingTodayPlans.slice(0, 2).map((item) => (
-                      <Pressable
-                        key={item.plan.id}
-                        style={({ pressed }) => [
-                          styles.heroQuickRow,
-                          pressed ? { opacity: 0.85 } : null,
-                        ]}
-                        onPress={() => router.push(`/plans/${item.plan.id}`)}
-                      >
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.heroQuickName} numberOfLines={1}>
-                            {item.plan.name}
-                          </Text>
-                          <Text style={styles.heroQuickMeta}>
-                            Day {item.currentDayNumber} of {item.latestCycle?.duration_days}
-                          </Text>
-                        </View>
-                        <View style={styles.heroQuickAmountPill}>
-                          <Text style={styles.heroQuickAmountText}>
-                            {formatCurrency(item.todayExpectedPesewas ?? 0)}
-                          </Text>
-                          <Ionicons name="chevron-forward" size={13} color={theme.colors.forest} />
-                        </View>
-                      </Pressable>
-                    ))}
+            <FadeInView delay={0}>
+              <View style={[styles.heroCard, theme.shadows.floating]}>
+                <View style={styles.heroTopRow}>
+                  <View style={styles.heroBadge}>
+                    <Animated.View
+                      style={[
+                        styles.heroLiveDot,
+                        {
+                          opacity: pulseAnim.interpolate({
+                            inputRange: [0, 1],
+                            outputRange: [0.45, 1],
+                          }),
+                          transform: [
+                            {
+                              scale: pulseAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [0.85, 1.18],
+                              }),
+                            },
+                          ],
+                        },
+                      ]}
+                    />
+                    <Text style={styles.heroBadgeText}>Today&apos;s Focus</Text>
                   </View>
-                </>
-              ) : activeDailyPlans.length > 0 ? (
-                <Text style={styles.heroHeadline}>
-                  All daily targets{' '}
-                  <Text style={styles.heroHighlight}>completed today ✓</Text>
-                </Text>
-              ) : (
-                <Text style={styles.heroHeadline}>
-                  Build consistent{' '}
-                  <Text style={styles.heroHighlight}>saving habits</Text>
-                </Text>
-              )}
+                  <Text style={styles.heroDate}>{todayFormatted}</Text>
+                </View>
 
-              <View style={styles.heroFooterRow}>
-                <Pressable
-                  style={styles.heroFooterLink}
-                  onPress={() => router.push('/plans')}
-                >
-                  <Text style={styles.heroFooterText}>View Plans</Text>
-                  <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.78)" />
-                </Pressable>
+                {loading ? (
+                  <ActivityIndicator
+                    color={theme.colors.lime}
+                    style={{ marginVertical: theme.spacing.md, alignSelf: 'flex-start' }}
+                  />
+                ) : pendingTodayPlans.length > 0 ? (
+                  <>
+                    <Text style={styles.heroHeadline}>
+                      <Text style={styles.heroHighlight}>
+                        {pendingTodayPlans.length}{' '}
+                        {pendingTodayPlans.length === 1 ? 'daily target' : 'daily targets'}
+                      </Text>{' '}
+                      ready to record today
+                    </Text>
+                    <View style={styles.heroQuickList}>
+                      {pendingTodayPlans.slice(0, 2).map((item) => (
+                        <Pressable
+                          key={item.plan.id}
+                          style={({ pressed }) => [
+                            styles.heroQuickRow,
+                            pressed ? { opacity: 0.85 } : null,
+                          ]}
+                          onPress={() => router.push(`/plans/${item.plan.id}`)}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={styles.heroQuickName} numberOfLines={1}>
+                              {item.plan.name}
+                            </Text>
+                            <Text style={styles.heroQuickMeta}>
+                              Day {item.currentDayNumber} of {item.latestCycle?.duration_days}
+                            </Text>
+                          </View>
+                          <View style={styles.heroQuickAmountPill}>
+                            <Text style={styles.heroQuickAmountText}>
+                              {formatCurrency(item.todayExpectedPesewas ?? 0)}
+                            </Text>
+                            <Ionicons name="chevron-forward" size={13} color={theme.colors.forest} />
+                          </View>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </>
+                ) : activeDailyPlans.length > 0 ? (
+                  <Text style={styles.heroHeadline}>
+                    All daily targets{' '}
+                    <Text style={styles.heroHighlight}>completed today ✓</Text>
+                  </Text>
+                ) : (
+                  <Text style={styles.heroHeadline}>
+                    Build consistent{' '}
+                    <Text style={styles.heroHighlight}>saving habits</Text>
+                  </Text>
+                )}
 
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.heroNewPill,
-                    pressed ? { opacity: 0.85 } : null,
-                  ]}
-                  onPress={() => setQuickMenuOpen(true)}
-                >
-                  <Ionicons name="add" size={15} color={theme.colors.forest} />
-                  <Text style={styles.heroNewPillText}>New</Text>
-                </Pressable>
+                <View style={styles.heroFooterRow}>
+                  <Pressable
+                    style={styles.heroFooterLink}
+                    onPress={() => router.push('/plans')}
+                  >
+                    <Text style={styles.heroFooterText}>View Plans</Text>
+                    <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.78)" />
+                  </Pressable>
+
+                  <ScalePressable
+                    haptic="light"
+                    scaleTo={0.94}
+                    contentStyle={styles.heroNewPill}
+                    onPress={() => setQuickMenuOpen(true)}
+                  >
+                    <Ionicons name="add" size={15} color={theme.colors.forest} />
+                    <Text style={styles.heroNewPillText}>New</Text>
+                  </ScalePressable>
+                </View>
               </View>
-            </View>
+            </FadeInView>
 
             {/* Side-by-Side Bento KPI Cards (Independent counts, NO combined balance) */}
-            <View style={styles.bentoRow}>
-              <Pressable
-                style={({ pressed }) => [
-                  styles.bentoCard,
-                  theme.shadows.card,
-                  pressed ? styles.pressed : null,
-                ]}
-                onPress={() => router.push('/plans')}
-              >
-                <View style={styles.bentoHeader}>
-                  <Text style={styles.bentoLabel}>Active Plans</Text>
-                  <Ionicons
-                    name="ellipsis-horizontal"
-                    size={16}
-                    color={theme.colors.textMuted}
-                  />
-                </View>
-                <Text style={styles.bentoValue}>{plans.length}</Text>
-                <View style={styles.bentoTrendRow}>
-                  <Ionicons name="trending-up" size={13} color={theme.colors.success} />
-                  <Text style={styles.bentoTrendText} numberOfLines={1}>
-                    {increasingPlans.length} Inc · {flexiblePlans.length} Flex
-                  </Text>
-                </View>
-              </Pressable>
+            <FadeInView delay={60}>
+              <View style={styles.bentoRow}>
+                <ScalePressable
+                  haptic="light"
+                  style={{ flex: 1 }}
+                  contentStyle={[styles.bentoCard, theme.shadows.card]}
+                  onPress={() => router.push('/plans')}
+                >
+                  <View style={styles.bentoHeader}>
+                    <Text style={styles.bentoLabel}>Active Plans</Text>
+                    <Ionicons
+                      name="ellipsis-horizontal"
+                      size={16}
+                      color={theme.colors.textMuted}
+                    />
+                  </View>
+                  <Text style={styles.bentoValue}>{plans.length}</Text>
+                  <View style={styles.bentoTrendRow}>
+                    <Ionicons name="trending-up" size={13} color={theme.colors.success} />
+                    <Text style={styles.bentoTrendText} numberOfLines={1}>
+                      {increasingPlans.length} Inc · {flexiblePlans.length} Flex
+                    </Text>
+                  </View>
+                </ScalePressable>
 
-              <Pressable
-                style={({ pressed }) => [
-                  styles.bentoCard,
-                  theme.shadows.card,
-                  pressed ? styles.pressed : null,
-                ]}
-                onPress={() => router.push('/goals')}
-              >
-                <View style={styles.bentoHeader}>
-                  <Text style={styles.bentoLabel}>Active Goals</Text>
-                  <Ionicons
-                    name="ellipsis-horizontal"
-                    size={16}
-                    color={theme.colors.textMuted}
-                  />
-                </View>
-                <Text style={styles.bentoValue}>{goals.length}</Text>
-                <View style={styles.bentoTrendRow}>
-                  <Ionicons name="flag" size={12} color={theme.colors.emerald} />
-                  <Text style={styles.bentoTrendText} numberOfLines={1}>
-                    {achievedGoalsCount} achieved · {goals.length - achievedGoalsCount} active
-                  </Text>
-                </View>
-              </Pressable>
-            </View>
+                <ScalePressable
+                  haptic="light"
+                  style={{ flex: 1 }}
+                  contentStyle={[styles.bentoCard, theme.shadows.card]}
+                  onPress={() => router.push('/goals')}
+                >
+                  <View style={styles.bentoHeader}>
+                    <Text style={styles.bentoLabel}>Active Goals</Text>
+                    <Ionicons
+                      name="ellipsis-horizontal"
+                      size={16}
+                      color={theme.colors.textMuted}
+                    />
+                  </View>
+                  <Text style={styles.bentoValue}>{goals.length}</Text>
+                  <View style={styles.bentoTrendRow}>
+                    <Ionicons name="flag" size={12} color={theme.colors.emerald} />
+                    <Text style={styles.bentoTrendText} numberOfLines={1}>
+                      {achievedGoalsCount} achieved · {goals.length - achievedGoalsCount} active
+                    </Text>
+                  </View>
+                </ScalePressable>
+              </View>
+            </FadeInView>
           </>
         )}
 
         {/* Recent Activity Section */}
-        <View style={styles.activityHeader}>
-          <Text style={styles.sectionTitle}>Recent Activity</Text>
-          <Pressable
-            style={styles.seeAllBtn}
-            onPress={() => router.push('/activity')}
-            hitSlop={8}
-          >
-            <Text style={styles.seeAllText}>See all</Text>
-            <Ionicons name="chevron-forward" size={14} color={theme.colors.emerald} />
-          </Pressable>
-        </View>
+        <FadeInView delay={120}>
+          <View style={styles.activityHeader}>
+            <Text style={styles.sectionTitle}>Recent Activity</Text>
+            <Pressable
+              style={styles.seeAllBtn}
+              onPress={() => router.push('/activity')}
+              hitSlop={8}
+            >
+              <Text style={styles.seeAllText}>See all</Text>
+              <Ionicons name="chevron-forward" size={14} color={theme.colors.emerald} />
+            </Pressable>
+          </View>
 
-        {loading ? null : visibleActivity.length === 0 ? (
-          <View style={[styles.emptyCard, theme.shadows.card]}>
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="receipt-outline" size={22} color={theme.colors.emerald} />
+          {loading ? null : visibleActivity.length === 0 ? (
+            <View style={[styles.emptyCard, theme.shadows.card]}>
+              <View style={styles.emptyIconCircle}>
+                <Ionicons name="receipt-outline" size={22} color={theme.colors.emerald} />
+              </View>
+              <Text style={styles.emptyCardTitle}>No savings recorded yet</Text>
+              <Text style={styles.emptyCardText}>
+                Tap + New above to create your first Increasing or Flexible savings plan, or set a
+                Goal.
+              </Text>
             </View>
-            <Text style={styles.emptyCardTitle}>No savings recorded yet</Text>
-            <Text style={styles.emptyCardText}>
-              Tap + New above to create your first Increasing or Flexible savings plan, or set a
-              Goal.
-            </Text>
-          </View>
-        ) : (
-          <View style={[styles.txCard, theme.shadows.card]}>
-            {visibleActivity.map((item, idx) => {
-              const meta = getActivityMeta(item);
-              const isLast = idx === visibleActivity.length - 1;
-              return (
-                <Pressable
-                  key={item.id}
-                  style={({ pressed }) => [
-                    styles.txRow,
-                    !isLast ? styles.txRowBorder : null,
-                    pressed ? { backgroundColor: theme.colors.surfaceMuted } : null,
-                  ]}
-                  onPress={() => {
-                    if (item.ref_type === 'plan') {
-                      router.push(`/plans/${item.ref_id}`);
-                    } else if (item.ref_type === 'goal') {
-                      router.push(`/goals/${item.ref_id}`);
-                    }
-                  }}
-                >
-                  <View style={[styles.txIconCircle, { backgroundColor: meta.iconBg }]}>
-                    <Ionicons name={meta.icon} size={18} color={meta.iconColor} />
-                  </View>
-                  <View style={styles.txBody}>
-                    <Text style={styles.txTitle} numberOfLines={1}>
-                      {item.ref_name}
-                    </Text>
-                    <Text style={styles.txSub} numberOfLines={1}>
-                      {item.message}
-                    </Text>
-                  </View>
-                  <View style={styles.txRight}>
-                    <Text style={[styles.txTag, { color: meta.tagColor }]}>{meta.tag}</Text>
-                    {item.amount_pesewas !== null ? (
-                      <Text style={styles.txAmount}>
-                        {formatCurrency(Math.abs(item.amount_pesewas))}
+          ) : (
+            <View style={[styles.txCard, theme.shadows.card]}>
+              {visibleActivity.map((item, idx) => {
+                const meta = getActivityMeta(item);
+                const isLast = idx === visibleActivity.length - 1;
+                return (
+                  <Pressable
+                    key={item.id}
+                    style={({ pressed }) => [
+                      styles.txRow,
+                      !isLast ? styles.txRowBorder : null,
+                      pressed ? { backgroundColor: theme.colors.surfaceMuted } : null,
+                    ]}
+                    onPress={() => {
+                      if (item.ref_type === 'plan') {
+                        router.push(`/plans/${item.ref_id}`);
+                      } else if (item.ref_type === 'goal') {
+                        router.push(`/goals/${item.ref_id}`);
+                      }
+                    }}
+                  >
+                    <View style={[styles.txIconCircle, { backgroundColor: meta.iconBg }]}>
+                      <Ionicons name={meta.icon} size={18} color={meta.iconColor} />
+                    </View>
+                    <View style={styles.txBody}>
+                      <Text style={styles.txTitle} numberOfLines={1}>
+                        {item.ref_name}
                       </Text>
-                    ) : (
-                      <Text style={styles.txDate}>
-                        {new Date(item.at).toLocaleDateString()}
+                      <Text style={styles.txSub} numberOfLines={1}>
+                        {item.message}
                       </Text>
-                    )}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
+                    </View>
+                    <View style={styles.txRight}>
+                      <Text style={[styles.txTag, { color: meta.tagColor }]}>{meta.tag}</Text>
+                      {item.amount_pesewas !== null ? (
+                        <Text style={styles.txAmount}>
+                          {formatCurrency(Math.abs(item.amount_pesewas))}
+                        </Text>
+                      ) : (
+                        <Text style={styles.txDate}>
+                          {new Date(item.at).toLocaleDateString()}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </FadeInView>
 
         <FooterNote />
       </ScrollView>
 
-      {/* Today's Reminders Modal */}
-      <Modal
+      {/* Today's Reminders Sheet */}
+      <AnimatedBottomSheet
         visible={remindersModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRemindersModalOpen(false)}
+        onClose={() => setRemindersModalOpen(false)}
+        sheetStyle={styles.sheetContainer}
       >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setRemindersModalOpen(false)}
-        >
-          <View style={styles.quickSheet}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.quickSheetTitle}>Today&apos;s Reminders</Text>
-            <Text style={styles.quickSheetSub}>
-              {pendingTodayPlans.length > 0
-                ? 'Daily Increasing targets not yet recorded today.'
-                : 'You are all caught up for today!'}
-            </Text>
+        <View style={styles.quickSheet}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.quickSheetTitle}>Today&apos;s Reminders</Text>
+          <Text style={styles.quickSheetSub}>
+            {pendingTodayPlans.length > 0
+              ? 'Daily Increasing targets not yet recorded today.'
+              : 'You are all caught up for today!'}
+          </Text>
 
-            {pendingTodayPlans.length === 0 ? (
-              <View style={styles.allCaughtUpBox}>
-                <Ionicons name="checkmark-circle" size={26} color={theme.colors.success} />
-                <Text style={styles.allCaughtUpText}>No pending daily targets right now.</Text>
-              </View>
-            ) : (
-              pendingTodayPlans.map((item) => (
-                <Pressable
-                  key={item.plan.id}
-                  style={styles.quickOption}
-                  onPress={() => {
-                    setRemindersModalOpen(false);
-                    router.push(`/plans/${item.plan.id}`);
-                  }}
-                >
-                  <View style={[styles.quickOptionIcon, { backgroundColor: theme.colors.limeSoft }]}>
-                    <Ionicons name="trending-up" size={18} color={theme.colors.forest} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.quickOptionTitle}>{item.plan.name}</Text>
-                    <Text style={styles.quickOptionDesc}>
-                      Day {item.currentDayNumber} ·{' '}
-                      {formatCurrency(item.todayExpectedPesewas ?? 0)}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-                </Pressable>
-              ))
-            )}
+          {pendingTodayPlans.length === 0 ? (
+            <View style={styles.allCaughtUpBox}>
+              <Ionicons name="checkmark-circle" size={26} color={theme.colors.success} />
+              <Text style={styles.allCaughtUpText}>No pending daily targets right now.</Text>
+            </View>
+          ) : (
+            pendingTodayPlans.map((item) => (
+              <Pressable
+                key={item.plan.id}
+                style={styles.quickOption}
+                onPress={() => {
+                  setRemindersModalOpen(false);
+                  router.push(`/plans/${item.plan.id}`);
+                }}
+              >
+                <View style={[styles.quickOptionIcon, { backgroundColor: theme.colors.limeSoft }]}>
+                  <Ionicons name="trending-up" size={18} color={theme.colors.forest} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.quickOptionTitle}>{item.plan.name}</Text>
+                  <Text style={styles.quickOptionDesc}>
+                    Day {item.currentDayNumber} ·{' '}
+                    {formatCurrency(item.todayExpectedPesewas ?? 0)}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ))
+          )}
 
-            <Pressable
-              style={styles.manageRemindersBtn}
-              onPress={() => {
-                setRemindersModalOpen(false);
-                router.push('/profile');
-              }}
-            >
-              <Text style={styles.manageRemindersText}>Manage reminders in Profile ›</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
+          <Pressable
+            style={styles.manageRemindersBtn}
+            onPress={() => {
+              setRemindersModalOpen(false);
+              router.push('/profile');
+            }}
+          >
+            <Text style={styles.manageRemindersText}>Manage reminders in Profile ›</Text>
+          </Pressable>
+        </View>
+      </AnimatedBottomSheet>
 
-      {/* Quick Create Modal */}
-      <Modal
+      {/* Quick Create Sheet */}
+      <AnimatedBottomSheet
         visible={quickMenuOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setQuickMenuOpen(false)}
+        onClose={() => setQuickMenuOpen(false)}
+        sheetStyle={styles.sheetContainer}
       >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setQuickMenuOpen(false)}
-        >
-          <View style={styles.quickSheet}>
-            <View style={styles.sheetHandle} />
-            <Text style={styles.quickSheetTitle}>Start Something New</Text>
-            <Text style={styles.quickSheetSub}>
-              Each plan and goal stays completely independent.
-            </Text>
+        <View style={styles.quickSheet}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.quickSheetTitle}>Start Something New</Text>
+          <Text style={styles.quickSheetSub}>
+            Each plan and goal stays completely independent.
+          </Text>
 
-            <Pressable
-              style={styles.quickOption}
-              onPress={() => {
-                setQuickMenuOpen(false);
-                router.push('/plans/new');
-              }}
-            >
-              <View style={[styles.quickOptionIcon, { backgroundColor: theme.colors.limeSoft }]}>
-                <Ionicons name="layers" size={20} color={theme.colors.forest} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.quickOptionTitle}>New Savings Plan</Text>
-                <Text style={styles.quickOptionDesc}>
-                  Increasing daily challenge or Flexible routine
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </Pressable>
+          <Pressable
+            style={styles.quickOption}
+            onPress={() => {
+              setQuickMenuOpen(false);
+              router.push('/plans/new');
+            }}
+          >
+            <View style={[styles.quickOptionIcon, { backgroundColor: theme.colors.limeSoft }]}>
+              <Ionicons name="layers" size={20} color={theme.colors.forest} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.quickOptionTitle}>New Savings Plan</Text>
+              <Text style={styles.quickOptionDesc}>
+                Increasing daily challenge or Flexible routine
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
 
-            <Pressable
-              style={styles.quickOption}
-              onPress={() => {
-                setQuickMenuOpen(false);
-                router.push('/goals/new');
-              }}
-            >
-              <View style={[styles.quickOptionIcon, { backgroundColor: theme.colors.successLight }]}>
-                <Ionicons name="flag" size={20} color={theme.colors.success} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.quickOptionTitle}>New Financial Goal</Text>
-                <Text style={styles.quickOptionDesc}>
-                  Track progress toward a target amount
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
+          <Pressable
+            style={styles.quickOption}
+            onPress={() => {
+              setQuickMenuOpen(false);
+              router.push('/goals/new');
+            }}
+          >
+            <View style={[styles.quickOptionIcon, { backgroundColor: theme.colors.successLight }]}>
+              <Ionicons name="flag" size={20} color={theme.colors.success} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.quickOptionTitle}>New Financial Goal</Text>
+              <Text style={styles.quickOptionDesc}>
+                Track progress toward a target amount
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+          </Pressable>
+        </View>
+      </AnimatedBottomSheet>
     </View>
   );
 }
@@ -1061,11 +1100,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(13,43,29,0.45)',
-    justifyContent: 'flex-end',
-    padding: theme.spacing.lg,
+  sheetContainer: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingBottom: theme.spacing.lg,
   },
   quickSheet: {
     backgroundColor: theme.colors.surface,

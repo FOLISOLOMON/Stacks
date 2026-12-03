@@ -4,6 +4,7 @@ import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Modal,
   Pressable,
   ScrollView,
@@ -13,9 +14,12 @@ import {
   View,
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
+import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
 import { AppButton } from '../../components/AppButton';
+import { FadeInView } from '../../components/FadeInView';
 import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
+import { SuccessToast } from '../../components/SuccessToast';
 import {
   archiveGoal,
   getGoalDetail,
@@ -31,6 +35,7 @@ import {
   pesewasToInputString,
   type Contribution,
 } from '../../domain';
+import { hapticSuccess } from '../../haptics';
 import { theme } from '../../theme';
 
 export default function GoalDetailScreen() {
@@ -46,6 +51,10 @@ export default function GoalDetailScreen() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editTargetText, setEditTargetText] = useState('');
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastKey, setToastKey] = useState(0);
+  const [heroScale] = useState(() => new Animated.Value(1));
+  const [badgeScale] = useState(() => new Animated.Value(1));
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -71,12 +80,52 @@ export default function GoalDetailScreen() {
       return;
     }
 
+    const willAchieve =
+      detail.progress.recordedPesewas + pesewas >= detail.progress.targetPesewas;
+
     setBusy(true);
     try {
       await recordGoalContribution(detail.goal.id, pesewas, noteText);
       setAmountText('');
       setNoteText('');
       await load();
+      hapticSuccess();
+      setToastMsg(
+        willAchieve
+          ? `Goal Achieved! +${formatCurrency(pesewas)} recorded`
+          : `+${formatCurrency(pesewas)} recorded toward ${detail.goal.name}!`
+      );
+      setToastKey((k) => k + 1);
+      Animated.sequence([
+        Animated.spring(heroScale, {
+          toValue: 1.025,
+          speed: 32,
+          bounciness: 6,
+          useNativeDriver: true,
+        }),
+        Animated.spring(heroScale, {
+          toValue: 1,
+          speed: 24,
+          bounciness: 6,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      if (willAchieve) {
+        Animated.sequence([
+          Animated.spring(badgeScale, {
+            toValue: 1.12,
+            speed: 28,
+            bounciness: 9,
+            useNativeDriver: true,
+          }),
+          Animated.spring(badgeScale, {
+            toValue: 1,
+            speed: 22,
+            bounciness: 6,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Could not record contribution.');
     } finally {
@@ -216,7 +265,6 @@ export default function GoalDetailScreen() {
 
   const { goal, progress, contributions } = detail;
   const isArchived = goal.status === 'archived';
-  const barWidth = `${Math.min(100, progress.percent)}%` as const;
 
   return (
     <View style={styles.screen}>
@@ -228,101 +276,113 @@ export default function GoalDetailScreen() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Deep Forest Hero Card */}
-        <View style={[styles.heroCard, theme.shadows.floating]}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroBadge}>
-              <View
-                style={[
-                  styles.heroDot,
-                  {
-                    backgroundColor: isArchived
-                      ? theme.colors.textMuted
-                      : progress.achieved
-                      ? theme.colors.lime
-                      : theme.colors.lime,
-                  },
-                ]}
-              />
-              <Text style={styles.heroBadgeText}>
-                {isArchived
-                  ? 'Archived'
-                  : progress.achieved
-                  ? `Achieved · ${progress.percent}%`
-                  : `${progress.percent}% Complete`}
-              </Text>
-            </View>
-          </View>
-
-          <Text style={styles.heroOverline}>Total Recorded</Text>
-          <Text style={styles.heroAmount}>{formatCurrency(progress.recordedPesewas)}</Text>
-
-          <View style={styles.heroTrack}>
-            <View style={[styles.heroFill, { width: barWidth }]} />
-          </View>
-
-          <View style={styles.heroStatsRow}>
-            <View>
-              <Text style={styles.heroStatLabel}>Remaining</Text>
-              <Text style={styles.heroStatValue}>
-                {formatCurrency(progress.remainingPesewas)}
-              </Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={styles.heroStatLabel}>Target</Text>
-              <Text style={styles.heroStatValue}>
-                {formatCurrency(progress.targetPesewas)}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {!isArchived ? (
-          <View style={[styles.card, theme.shadows.card]}>
-            <Text style={styles.cardTitle}>Record Towards This Goal</Text>
-            <AmountInput
-              label="Amount"
-              value={amountText}
-              onChangeText={setAmountText}
-              placeholder="0"
-            />
-            <Text style={styles.label}>Note (Optional)</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="e.g. Monthly savings set-aside"
-              placeholderTextColor={theme.colors.textMuted}
-              value={noteText}
-              onChangeText={setNoteText}
-            />
-            <AppButton
-              label="Record Contribution"
-              variant="primary"
-              size="lg"
-              onPress={handleAddContribution}
-              disabled={busy}
-              style={{ marginTop: 14 }}
-            />
-          </View>
-        ) : (
-          <View style={[styles.actionsCard, theme.shadows.card]}>
-            <Pressable
-              style={[styles.actionRow, styles.actionRowLast]}
-              onPress={handleRestore}
-              disabled={busy}
-            >
-              <View style={styles.actionLeft}>
+        <FadeInView delay={0}>
+          <Animated.View
+            style={[
+              styles.heroCard,
+              theme.shadows.floating,
+              { transform: [{ scale: heroScale }] },
+            ]}
+          >
+            <View style={styles.heroTopRow}>
+              <Animated.View style={[styles.heroBadge, { transform: [{ scale: badgeScale }] }]}>
                 <View
-                  style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
-                >
-                  <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
-                </View>
-                <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
-                  Restore Goal
+                  style={[
+                    styles.heroDot,
+                    {
+                      backgroundColor: isArchived
+                        ? theme.colors.textMuted
+                        : theme.colors.lime,
+                    },
+                  ]}
+                />
+                <Text style={styles.heroBadgeText}>
+                  {isArchived
+                    ? 'Archived'
+                    : progress.achieved
+                    ? `Achieved · ${progress.percent}%`
+                    : `${progress.percent}% Complete`}
+                </Text>
+              </Animated.View>
+            </View>
+
+            <Text style={styles.heroOverline}>Total Recorded</Text>
+            <Text style={styles.heroAmount}>{formatCurrency(progress.recordedPesewas)}</Text>
+
+            <AnimatedProgressBar
+              progress={progress.percent}
+              height={10}
+              trackColor="rgba(255,255,255,0.16)"
+              fillColor={theme.colors.lime}
+              style={{ marginBottom: 14 }}
+            />
+
+            <View style={styles.heroStatsRow}>
+              <View>
+                <Text style={styles.heroStatLabel}>Remaining</Text>
+                <Text style={styles.heroStatValue}>
+                  {formatCurrency(progress.remainingPesewas)}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </Pressable>
-          </View>
-        )}
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text style={styles.heroStatLabel}>Target</Text>
+                <Text style={styles.heroStatValue}>
+                  {formatCurrency(progress.targetPesewas)}
+                </Text>
+              </View>
+            </View>
+          </Animated.View>
+        </FadeInView>
+
+        <FadeInView delay={60}>
+          {!isArchived ? (
+            <View style={[styles.card, theme.shadows.card]}>
+              <Text style={styles.cardTitle}>Record Towards This Goal</Text>
+              <AmountInput
+                label="Amount"
+                value={amountText}
+                onChangeText={setAmountText}
+                placeholder="0"
+              />
+              <Text style={styles.label}>Note (Optional)</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="e.g. Monthly savings set-aside"
+                placeholderTextColor={theme.colors.textMuted}
+                value={noteText}
+                onChangeText={setNoteText}
+              />
+              <AppButton
+                label="Record Contribution"
+                variant="primary"
+                size="lg"
+                onPress={handleAddContribution}
+                disabled={busy}
+                style={{ marginTop: 14 }}
+              />
+            </View>
+          ) : (
+            <View style={[styles.actionsCard, theme.shadows.card]}>
+              <Pressable
+                style={[styles.actionRow, styles.actionRowLast]}
+                onPress={handleRestore}
+                disabled={busy}
+              >
+                <View style={styles.actionLeft}>
+                  <View
+                    style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
+                  >
+                    <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
+                  </View>
+                  <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
+                    Restore Goal
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            </View>
+          )}
+        </FadeInView>
 
         <View style={[styles.card, theme.shadows.card]}>
           <Text style={styles.cardTitle}>Contribution History</Text>
@@ -468,6 +528,8 @@ export default function GoalDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      <SuccessToast message={toastMsg} triggerKey={toastKey} />
     </View>
   );
 }

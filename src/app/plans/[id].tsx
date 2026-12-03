@@ -4,6 +4,7 @@ import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Animated,
   Modal,
   Pressable,
   ScrollView,
@@ -16,10 +17,12 @@ import {
 import { AmountInput } from '../../components/AmountInput';
 import { AppButton } from '../../components/AppButton';
 import { CycleCalendarCard } from '../../components/CycleCalendarCard';
+import { FadeInView } from '../../components/FadeInView';
 import { FooterNote } from '../../components/FooterNote';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { PremiumTimeModal } from '../../components/PremiumTimeModal';
 import { ScreenHeader } from '../../components/ScreenHeader';
+import { SuccessToast } from '../../components/SuccessToast';
 import {
   archivePlan,
   getFlexiblePlanDetail,
@@ -47,6 +50,7 @@ import {
   toDateString,
   type Contribution,
 } from '../../domain';
+import { hapticSuccess } from '../../haptics';
 import { ensureNotificationPermission, rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
 
@@ -83,6 +87,29 @@ export default function PlanDetailScreen() {
   const [editSuggestedText, setEditSuggestedText] = useState('');
 
   const [busy, setBusy] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastKey, setToastKey] = useState(0);
+  const [heroScale] = useState(() => new Animated.Value(1));
+
+  function celebrateSave(message: string) {
+    hapticSuccess();
+    setToastMsg(message);
+    setToastKey((k) => k + 1);
+    Animated.sequence([
+      Animated.spring(heroScale, {
+        toValue: 1.025,
+        speed: 32,
+        bounciness: 6,
+        useNativeDriver: true,
+      }),
+      Animated.spring(heroScale, {
+        toValue: 1,
+        speed: 24,
+        bounciness: 6,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -125,6 +152,9 @@ export default function PlanDetailScreen() {
         Alert.alert('Cannot Record', res.reason);
       } else {
         await rescheduleAllReminders();
+        await load();
+        celebrateSave(`+${formatCurrency(res.scheduledPesewas)} recorded for Day ${res.dayNumber}!`);
+        return;
       }
       await load();
     } catch (err) {
@@ -154,6 +184,10 @@ export default function PlanDetailScreen() {
       setCustomAmountText('');
       if (res.status === 'recorded') {
         await rescheduleAllReminders();
+        await load();
+        celebrateSave(
+          `+${formatCurrency(res.scheduledPesewas + res.excessPesewas)} recorded!`
+        );
         if (res.excessPesewas > 0) {
           Alert.alert(
             'Saved with Separate Excess',
@@ -162,6 +196,7 @@ export default function PlanDetailScreen() {
             )}. The extra ${formatCurrency(res.excessPesewas)} was recorded separately.`
           );
         }
+        return;
       }
       await load();
     } catch (err) {
@@ -385,6 +420,7 @@ export default function PlanDetailScreen() {
         setFlexAmountText('');
       }
       await load();
+      celebrateSave(`+${formatCurrency(pesewas)} recorded!`);
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Could not record savings.');
     } finally {
@@ -479,69 +515,77 @@ export default function PlanDetailScreen() {
 
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           {/* Hero Dark Forest Card */}
-          <View style={[styles.heroCard, theme.shadows.floating]}>
-            <View style={styles.heroTopRow}>
-              <View style={styles.heroStatusPill}>
-                <View
-                  style={[
-                    styles.heroStatusDot,
-                    {
-                      backgroundColor: isArchived
-                        ? theme.colors.textMuted
-                        : isCycleComplete || isPausedMidCycle
-                        ? theme.colors.accent
-                        : theme.colors.lime,
-                    },
-                  ]}
-                />
-                <Text style={styles.heroStatusText}>{statusLabel}</Text>
-              </View>
-              {latestCycle ? (
-                <Text style={styles.heroMetaRight}>
-                  {completedCount}/{latestCycle.duration_days} days saved
-                </Text>
-              ) : null}
-            </View>
-
-            {canRecordToday && todayExpectedPesewas !== null && currentDayNumber !== null ? (
-              <>
-                <Text style={styles.heroOverline}>
-                  Day {currentDayNumber} of {latestCycle!.duration_days} · Today&apos;s Target
-                </Text>
-                <Text style={styles.heroAmount}>{formatCurrency(todayExpectedPesewas)}</Text>
-
-                <AppButton
-                  label={todayCompleted ? 'Recorded Today ✓' : "I've Saved Today's Amount"}
-                  variant={todayCompleted ? 'emerald' : 'lime'}
-                  size="lg"
-                  icon={todayCompleted ? 'checkmark-circle' : 'checkmark-circle-outline'}
-                  onPress={handleSaveToday}
-                  disabled={todayCompleted || busy}
-                  style={{ marginTop: 18 }}
-                />
-
-                {!todayCompleted ? (
-                  <Pressable
-                    style={styles.customAmountLink}
-                    onPress={() => {
-                      setCustomAmountText(pesewasToInputString(todayExpectedPesewas));
-                      setCustomError(null);
-                      setCustomModalOpen(true);
-                    }}
-                  >
-                    <Text style={styles.customAmountLinkText}>Saved a different amount ›</Text>
-                  </Pressable>
+          <FadeInView delay={0}>
+            <Animated.View
+              style={[
+                styles.heroCard,
+                theme.shadows.floating,
+                { transform: [{ scale: heroScale }] },
+              ]}
+            >
+              <View style={styles.heroTopRow}>
+                <View style={styles.heroStatusPill}>
+                  <View
+                    style={[
+                      styles.heroStatusDot,
+                      {
+                        backgroundColor: isArchived
+                          ? theme.colors.textMuted
+                          : isCycleComplete || isPausedMidCycle
+                          ? theme.colors.accent
+                          : theme.colors.lime,
+                      },
+                    ]}
+                  />
+                  <Text style={styles.heroStatusText}>{statusLabel}</Text>
+                </View>
+                {latestCycle ? (
+                  <Text style={styles.heroMetaRight}>
+                    {completedCount}/{latestCycle.duration_days} days saved
+                  </Text>
                 ) : null}
-              </>
-            ) : (
-              <View style={{ paddingVertical: 8 }}>
-                <Text style={styles.heroOverline}>Current Cycle Total</Text>
-                <Text style={styles.heroAmount}>
-                  {formatCurrency(totals.cycleTotalPesewas)}
-                </Text>
               </View>
-            )}
-          </View>
+
+              {canRecordToday && todayExpectedPesewas !== null && currentDayNumber !== null ? (
+                <>
+                  <Text style={styles.heroOverline}>
+                    Day {currentDayNumber} of {latestCycle!.duration_days} · Today&apos;s Target
+                  </Text>
+                  <Text style={styles.heroAmount}>{formatCurrency(todayExpectedPesewas)}</Text>
+
+                  <AppButton
+                    label={todayCompleted ? 'Recorded Today ✓' : "I've Saved Today's Amount"}
+                    variant={todayCompleted ? 'emerald' : 'lime'}
+                    size="lg"
+                    icon={todayCompleted ? 'checkmark-circle' : 'checkmark-circle-outline'}
+                    onPress={handleSaveToday}
+                    disabled={todayCompleted || busy}
+                    style={{ marginTop: 18 }}
+                  />
+
+                  {!todayCompleted ? (
+                    <Pressable
+                      style={styles.customAmountLink}
+                      onPress={() => {
+                        setCustomAmountText(pesewasToInputString(todayExpectedPesewas));
+                        setCustomError(null);
+                        setCustomModalOpen(true);
+                      }}
+                    >
+                      <Text style={styles.customAmountLinkText}>Saved a different amount ›</Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              ) : (
+                <View style={{ paddingVertical: 8 }}>
+                  <Text style={styles.heroOverline}>Current Cycle Total</Text>
+                  <Text style={styles.heroAmount}>
+                    {formatCurrency(totals.cycleTotalPesewas)}
+                  </Text>
+                </View>
+              )}
+            </Animated.View>
+          </FadeInView>
 
           {/* Scheduled for future */}
           {!isArchived && isScheduledFuture && latestCycle ? (
@@ -652,12 +696,14 @@ export default function PlanDetailScreen() {
 
           {/* 7-Column Circular Cycle Calendar */}
           {latestCycle ? (
-            <CycleCalendarCard
-              cycle={latestCycle}
-              daysState={daysState}
-              currentDayNumber={currentDayNumber}
-              completedPct={completedPct}
-            />
+            <FadeInView delay={60}>
+              <CycleCalendarCard
+                cycle={latestCycle}
+                daysState={daysState}
+                currentDayNumber={currentDayNumber}
+                completedPct={completedPct}
+              />
+            </FadeInView>
           ) : null}
 
           {/* Actions Card */}
@@ -892,6 +938,8 @@ export default function PlanDetailScreen() {
             </ScrollView>
           </View>
         </Modal>
+
+        <SuccessToast message={toastMsg} triggerKey={toastKey} />
       </View>
     );
   }
@@ -915,76 +963,86 @@ export default function PlanDetailScreen() {
       />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={[styles.heroCard, theme.shadows.floating]}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.heroStatusPill}>
-              <View
-                style={[
-                  styles.heroStatusDot,
-                  {
-                    backgroundColor: isFlexArchived
-                      ? theme.colors.textMuted
-                      : theme.colors.lime,
-                  },
-                ]}
-              />
-              <Text style={styles.heroStatusText}>
-                {isFlexArchived ? 'Archived' : 'Active'}
-              </Text>
-            </View>
-            <Text style={styles.heroMetaRight}>No daily schedule</Text>
-          </View>
-          <Text style={styles.heroOverline}>Accumulated Total</Text>
-          <Text style={styles.heroAmount}>{formatCurrency(flex.totalPesewas)}</Text>
-        </View>
-
-        {!isFlexArchived ? (
-          <View style={[styles.card, theme.shadows.card]}>
-            <Text style={styles.cardTitle}>Record a Contribution</Text>
-            <AmountInput
-              label="Amount"
-              value={flexAmountText}
-              onChangeText={setFlexAmountText}
-              placeholder="0"
-            />
-            <Text style={styles.label}>Note (Optional)</Text>
-            <TextInput
-              style={styles.textInput}
-              placeholder="e.g. Weekend pocket savings"
-              placeholderTextColor={theme.colors.textMuted}
-              value={flexNoteText}
-              onChangeText={setFlexNoteText}
-            />
-            <AppButton
-              label="Record Savings"
-              variant="primary"
-              size="lg"
-              onPress={handleAddFlexibleContribution}
-              disabled={busy}
-              style={{ marginTop: 14 }}
-            />
-          </View>
-        ) : (
-          <View style={[styles.actionsCard, theme.shadows.card]}>
-            <Pressable
-              style={[styles.actionRow, styles.actionRowLast]}
-              onPress={() => handleRestore(flex.plan.id, flex.plan.name, 'flexible')}
-              disabled={busy}
-            >
-              <View style={styles.actionLeft}>
+        <FadeInView delay={0}>
+          <Animated.View
+            style={[
+              styles.heroCard,
+              theme.shadows.floating,
+              { transform: [{ scale: heroScale }] },
+            ]}
+          >
+            <View style={styles.heroTopRow}>
+              <View style={styles.heroStatusPill}>
                 <View
-                  style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
-                >
-                  <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
-                </View>
-                <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
-                  Restore Plan
+                  style={[
+                    styles.heroStatusDot,
+                    {
+                      backgroundColor: isFlexArchived
+                        ? theme.colors.textMuted
+                        : theme.colors.lime,
+                    },
+                  ]}
+                />
+                <Text style={styles.heroStatusText}>
+                  {isFlexArchived ? 'Archived' : 'Active'}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </Pressable>
-          </View>
-        )}
+              <Text style={styles.heroMetaRight}>No daily schedule</Text>
+            </View>
+            <Text style={styles.heroOverline}>Accumulated Total</Text>
+            <Text style={styles.heroAmount}>{formatCurrency(flex.totalPesewas)}</Text>
+          </Animated.View>
+        </FadeInView>
+
+        <FadeInView delay={60}>
+          {!isFlexArchived ? (
+            <View style={[styles.card, theme.shadows.card]}>
+              <Text style={styles.cardTitle}>Record a Contribution</Text>
+              <AmountInput
+                label="Amount"
+                value={flexAmountText}
+                onChangeText={setFlexAmountText}
+                placeholder="0"
+              />
+              <Text style={styles.label}>Note (Optional)</Text>
+              <TextInput
+                style={styles.textInput}
+                placeholder="e.g. Weekend pocket savings"
+                placeholderTextColor={theme.colors.textMuted}
+                value={flexNoteText}
+                onChangeText={setFlexNoteText}
+              />
+              <AppButton
+                label="Record Savings"
+                variant="primary"
+                size="lg"
+                onPress={handleAddFlexibleContribution}
+                disabled={busy}
+                style={{ marginTop: 14 }}
+              />
+            </View>
+          ) : (
+            <View style={[styles.actionsCard, theme.shadows.card]}>
+              <Pressable
+                style={[styles.actionRow, styles.actionRowLast]}
+                onPress={() => handleRestore(flex.plan.id, flex.plan.name, 'flexible')}
+                disabled={busy}
+              >
+                <View style={styles.actionLeft}>
+                  <View
+                    style={[styles.actionIconCircle, { backgroundColor: theme.colors.limeSoft }]}
+                  >
+                    <Ionicons name="refresh-outline" size={18} color={theme.colors.forest} />
+                  </View>
+                  <Text style={[styles.actionRowText, { color: theme.colors.forest }]}>
+                    Restore Plan
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            </View>
+          )}
+        </FadeInView>
 
         <View style={[styles.card, theme.shadows.card]}>
           <Text style={styles.cardTitle}>Contribution History</Text>
@@ -1132,6 +1190,8 @@ export default function PlanDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      <SuccessToast message={toastMsg} triggerKey={toastKey} />
     </View>
   );
 }

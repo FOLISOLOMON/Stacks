@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   addDays,
   formatCurrency,
@@ -9,7 +9,9 @@ import {
   type Cycle,
   type CycleDayState,
 } from '../domain';
+import { hapticSelection } from '../haptics';
 import { theme } from '../theme';
+import { AnimatedProgressBar } from './AnimatedProgressBar';
 
 interface CycleCalendarCardProps {
   cycle: Cycle;
@@ -86,6 +88,27 @@ export function CycleCalendarCard({
       ? currentDayNumber
       : 1;
   const [selectedDayNumber, setSelectedDayNumber] = useState<number>(defaultSelectedDay);
+  const [selectPop] = useState(() => new Animated.Value(1));
+  const [barAnim] = useState(() => new Animated.Value(1));
+
+  function handleSelectDay(dayNumber: number) {
+    hapticSelection();
+    setSelectedDayNumber(dayNumber);
+    selectPop.setValue(0.84);
+    Animated.spring(selectPop, {
+      toValue: 1,
+      friction: 6,
+      tension: 180,
+      useNativeDriver: true,
+    }).start();
+    barAnim.setValue(0);
+    Animated.timing(barAnim, {
+      toValue: 1,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }
 
   const startYM = useMemo(() => {
     const p = parseYMD(cycle.start_date);
@@ -201,9 +224,13 @@ export function CycleCalendarCard({
         <Text style={styles.pctBadge}>{completedPct}%</Text>
       </View>
 
-      <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${completedPct}%` }]} />
-      </View>
+      <AnimatedProgressBar
+        progress={completedPct}
+        height={8}
+        fillColor={theme.colors.lime}
+        trackColor={theme.colors.surfaceMuted}
+        style={{ marginBottom: 14 }}
+      />
 
       {/* Month Switcher */}
       <View style={styles.monthBar}>
@@ -251,43 +278,47 @@ export function CycleCalendarCard({
 
           return (
             <View key={cell.dateStr} style={styles.daySlot}>
-              <Pressable
-                disabled={!isCycleDate}
-                onPress={() => {
-                  if (!cd) return;
-                  setSelectedDayNumber(cd.dayNumber);
-                  if (!cell.inCurrentMonth) {
-                    const p = parseYMD(cell.dateStr);
-                    setViewYear(p.year);
-                    setViewMonth(p.month);
-                  }
-                }}
-                style={({ pressed }) => [
-                  styles.dayCircle,
-                  !isCycleDate ? styles.dayCircleOutside : null,
-                  isCycleDate && cd.status === 'upcoming' ? styles.dayCircleUpcoming : null,
-                  isCycleDate && isDone ? styles.dayCircleDone : null,
-                  isCycleDate && isMissed ? styles.dayCircleMissed : null,
-                  isCycleDate && isTodayPending && !isSelected ? styles.dayCircleToday : null,
-                  isSelected ? styles.dayCircleSelected : null,
-                  !cell.inCurrentMonth && isCycleDate && !isSelected ? { opacity: 0.55 } : null,
-                  pressed && isCycleDate ? { opacity: 0.8 } : null,
-                ]}
+              <Animated.View
+                style={isSelected ? { transform: [{ scale: selectPop }] } : undefined}
               >
-                <Text
-                  style={[
-                    styles.dayText,
-                    !isCycleDate ? styles.dayTextOutside : null,
-                    isCycleDate && isDone && !isSelected ? styles.dayTextDone : null,
-                    isCycleDate && isMissed && !isSelected ? styles.dayTextMissed : null,
-                    isCycleDate && isTodayPending && !isSelected ? styles.dayTextToday : null,
-                    isSelected ? styles.dayTextSelected : null,
+                <Pressable
+                  disabled={!isCycleDate}
+                  onPress={() => {
+                    if (!cd) return;
+                    handleSelectDay(cd.dayNumber);
+                    if (!cell.inCurrentMonth) {
+                      const p = parseYMD(cell.dateStr);
+                      setViewYear(p.year);
+                      setViewMonth(p.month);
+                    }
+                  }}
+                  style={({ pressed }) => [
+                    styles.dayCircle,
+                    !isCycleDate ? styles.dayCircleOutside : null,
+                    isCycleDate && cd.status === 'upcoming' ? styles.dayCircleUpcoming : null,
+                    isCycleDate && isDone ? styles.dayCircleDone : null,
+                    isCycleDate && isMissed ? styles.dayCircleMissed : null,
+                    isCycleDate && isTodayPending && !isSelected ? styles.dayCircleToday : null,
+                    isSelected ? styles.dayCircleSelected : null,
+                    !cell.inCurrentMonth && isCycleDate && !isSelected ? { opacity: 0.55 } : null,
+                    pressed && isCycleDate ? { opacity: 0.8 } : null,
                   ]}
                 >
-                  {cell.day}
-                </Text>
-                {isDone && !isSelected ? <View style={styles.doneDot} /> : null}
-              </Pressable>
+                  <Text
+                    style={[
+                      styles.dayText,
+                      !isCycleDate ? styles.dayTextOutside : null,
+                      isCycleDate && isDone && !isSelected ? styles.dayTextDone : null,
+                      isCycleDate && isMissed && !isSelected ? styles.dayTextMissed : null,
+                      isCycleDate && isTodayPending && !isSelected ? styles.dayTextToday : null,
+                      isSelected ? styles.dayTextSelected : null,
+                    ]}
+                  >
+                    {cell.day}
+                  </Text>
+                  {isDone && !isSelected ? <View style={styles.doneDot} /> : null}
+                </Pressable>
+              </Animated.View>
             </View>
           );
         })}
@@ -295,7 +326,25 @@ export function CycleCalendarCard({
 
       {/* Selected Day Info Bar */}
       {selectedDayObj ? (
-        <View style={styles.selectedBar}>
+        <Animated.View
+          style={[
+            styles.selectedBar,
+            {
+              opacity: barAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.55, 1],
+              }),
+              transform: [
+                {
+                  translateY: barAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [5, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
           <View style={{ flex: 1 }}>
             <Text style={styles.selectedTitle}>
               Day {selectedDayObj.dayNumber} · {formatDisplayDate(selectedDateStr)}
@@ -333,7 +382,7 @@ export function CycleCalendarCard({
                 : 'Upcoming'}
             </Text>
           </View>
-        </View>
+        </Animated.View>
       ) : null}
 
       {/* Compact Legend */}

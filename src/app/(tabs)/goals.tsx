@@ -10,8 +10,11 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
 import { AppButton } from '../../components/AppButton';
+import { FadeInView } from '../../components/FadeInView';
 import { FooterNote } from '../../components/FooterNote';
+import { ScalePressable } from '../../components/ScalePressable';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listGoals, type GoalWithProgress } from '../../db';
 import { formatCurrency } from '../../domain';
@@ -93,94 +96,87 @@ export default function GoalsTabScreen() {
             />
           </View>
         ) : (
-          items.map(({ goal, progress }) => {
-            const barWidth = `${Math.min(100, progress.percent)}%` as const;
+          items.map(({ goal, progress }, idx) => {
+            const stagger = Math.min(idx * 45, 225);
             return (
-              <Pressable
-                key={goal.id}
-                style={({ pressed }) => [
-                  styles.card,
-                  theme.shadows.card,
-                  pressed ? styles.pressed : null,
-                ]}
-                onPress={() => router.push(`/goals/${goal.id}`)}
-              >
-                <View style={styles.cardHeader}>
-                  <View style={styles.titleRow}>
+              <FadeInView key={goal.id} delay={stagger}>
+                <ScalePressable
+                  haptic="light"
+                  contentStyle={[styles.card, theme.shadows.card]}
+                  onPress={() => router.push(`/goals/${goal.id}`)}
+                >
+                  <View style={styles.cardHeader}>
+                    <View style={styles.titleRow}>
+                      <View
+                        style={[
+                          styles.iconCircle,
+                          {
+                            backgroundColor: progress.achieved
+                              ? theme.colors.successLight
+                              : theme.colors.limeSoft,
+                          },
+                        ]}
+                      >
+                        <Ionicons
+                          name={progress.achieved ? 'checkmark-done' : 'flag'}
+                          size={18}
+                          color={progress.achieved ? theme.colors.success : theme.colors.forest}
+                        />
+                      </View>
+                      <Text style={styles.goalName} numberOfLines={1}>
+                        {goal.name}
+                      </Text>
+                    </View>
                     <View
                       style={[
-                        styles.iconCircle,
-                        {
-                          backgroundColor: progress.achieved
-                            ? theme.colors.successLight
-                            : theme.colors.limeSoft,
-                        },
+                        styles.badge,
+                        progress.achieved ? styles.badgeAchieved : styles.badgeActive,
                       ]}
                     >
-                      <Ionicons
-                        name={progress.achieved ? 'checkmark-done' : 'flag'}
-                        size={18}
-                        color={progress.achieved ? theme.colors.success : theme.colors.forest}
-                      />
+                      <Text
+                        style={[
+                          styles.badgeText,
+                          progress.achieved ? styles.badgeTextAchieved : styles.badgeTextActive,
+                        ]}
+                      >
+                        {progress.achieved
+                          ? `Achieved · ${progress.percent}%`
+                          : `${progress.percent}%`}
+                      </Text>
                     </View>
-                    <Text style={styles.goalName} numberOfLines={1}>
-                      {goal.name}
-                    </Text>
                   </View>
-                  <View
-                    style={[
-                      styles.badge,
-                      progress.achieved ? styles.badgeAchieved : styles.badgeActive,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.badgeText,
-                        progress.achieved ? styles.badgeTextAchieved : styles.badgeTextActive,
-                      ]}
-                    >
-                      {progress.achieved
-                        ? `Achieved · ${progress.percent}%`
-                        : `${progress.percent}%`}
-                    </Text>
-                  </View>
-                </View>
 
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      {
-                        width: barWidth,
-                        backgroundColor: progress.achieved
-                          ? theme.colors.success
-                          : theme.colors.lime,
-                      },
-                    ]}
+                  <AnimatedProgressBar
+                    progress={progress.percent}
+                    height={8}
+                    fillColor={progress.achieved ? theme.colors.success : theme.colors.lime}
+                    trackColor={theme.colors.surfaceMuted}
+                    delay={80 + stagger}
+                    style={{ marginBottom: 14 }}
                   />
-                </View>
 
-                <View style={styles.metricsRow}>
-                  <View>
-                    <Text style={styles.metricLabel}>Recorded</Text>
-                    <Text style={styles.metricValue}>
-                      {formatCurrency(progress.recordedPesewas)}
-                    </Text>
+                  <View style={styles.metricsRow}>
+                    <View>
+                      <Text style={styles.metricLabel}>Recorded</Text>
+                      <Text style={styles.metricValue}>
+                        {formatCurrency(progress.recordedPesewas)}
+                      </Text>
+                    </View>
+                    <View>
+                      <Text style={styles.metricLabel}>Remaining</Text>
+                      <Text style={styles.metricValue}>
+                        {formatCurrency(progress.remainingPesewas)}
+                      </Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={styles.metricLabel}>Target</Text>
+                      <Text style={styles.metricValue}>
+                        {formatCurrency(progress.targetPesewas)}
+                      </Text>
+                    </View>
                   </View>
-                  <View>
-                    <Text style={styles.metricLabel}>Remaining</Text>
-                    <Text style={styles.metricValue}>
-                      {formatCurrency(progress.remainingPesewas)}
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={styles.metricLabel}>Target</Text>
-                    <Text style={styles.metricValue}>
-                      {formatCurrency(progress.targetPesewas)}
-                    </Text>
-                  </View>
-                </View>
-              </Pressable>
+                </ScalePressable>
+              </FadeInView>
             );
           })
         )}

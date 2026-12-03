@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Animated,
   Pressable,
   StyleSheet,
   Text,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { hapticLight } from '../haptics';
 import { theme } from '../theme';
 
 type ButtonVariant = 'primary' | 'lime' | 'emerald' | 'outline' | 'danger';
@@ -49,6 +51,7 @@ export function AppButton({
   disabled = false,
   style,
 }: AppButtonProps) {
+  const [scale] = useState(() => new Animated.Value(1));
   const height = HEIGHTS[size];
   const fontSize = FONT_SIZES[size];
   const paddingHorizontal = PADDING_H[size];
@@ -64,38 +67,66 @@ export function AppButton({
       ? theme.colors.danger
       : theme.colors.text;
 
+  function handlePressIn() {
+    if (disabled) return;
+    Animated.spring(scale, {
+      toValue: 0.96,
+      speed: 45,
+      bounciness: 3,
+      useNativeDriver: true,
+    }).start();
+  }
+
+  function handlePressOut() {
+    Animated.spring(scale, {
+      toValue: 1,
+      speed: 28,
+      bounciness: 6,
+      useNativeDriver: true,
+    }).start();
+  }
+
+  function handlePress() {
+    if (disabled) return;
+    hapticLight();
+    onPress();
+  }
+
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.base,
-        { height, paddingHorizontal },
-        variant === 'primary'
-          ? styles.primary
-          : variant === 'lime'
-          ? styles.lime
-          : variant === 'emerald'
-          ? styles.emerald
-          : variant === 'danger'
-          ? styles.danger
-          : styles.outline,
-        disabled ? styles.disabled : null,
-        pressed && !disabled ? styles.pressed : null,
-        style,
-      ]}
-    >
-      {icon ? (
-        <Ionicons
-          name={icon}
-          size={size === 'sm' ? 15 : 19}
-          color={textColor}
-        />
-      ) : null}
-      <Text style={[styles.label, { fontSize, color: textColor }]} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
+    <Animated.View style={[style, { transform: [{ scale }] }]}>
+      <Pressable
+        onPress={handlePress}
+        onPressIn={handlePressIn}
+        onPressOut={handlePressOut}
+        disabled={disabled}
+        style={({ pressed }) => [
+          styles.base,
+          { height, paddingHorizontal },
+          variant === 'primary'
+            ? styles.primary
+            : variant === 'lime'
+            ? styles.lime
+            : variant === 'emerald'
+            ? styles.emerald
+            : variant === 'danger'
+            ? styles.danger
+            : styles.outline,
+          disabled ? styles.disabled : null,
+          pressed && !disabled ? styles.pressed : null,
+        ]}
+      >
+        {icon ? (
+          <Ionicons
+            name={icon}
+            size={size === 'sm' ? 15 : 19}
+            color={textColor}
+          />
+        ) : null}
+        <Text style={[styles.label, { fontSize, color: textColor }]} numberOfLines={1}>
+          {label}
+        </Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -129,7 +160,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.9,
   },
   disabled: {
     opacity: 0.65,

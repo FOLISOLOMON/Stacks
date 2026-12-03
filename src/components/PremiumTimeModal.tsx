@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { hapticSelection } from '../haptics';
 import { theme } from '../theme';
 import { AppButton } from './AppButton';
 
@@ -49,6 +50,29 @@ function PremiumTimeModalInner({
   const [hour12, setHour12] = useState(initial.hour12);
   const [minute, setMinute] = useState(initial.minute);
   const [period, setPeriod] = useState<'AM' | 'PM'>(initial.period);
+  const [backdropOpacity] = useState(() => new Animated.Value(0));
+  const [cardAnim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const anim = Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: 180,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(cardAnim, {
+        toValue: 1,
+        damping: 20,
+        stiffness: 220,
+        useNativeDriver: true,
+      }),
+    ]);
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [backdropOpacity, cardAnim]);
 
   const current24 = format24Hour(hour12, minute, period);
   const display12 = `${String(hour12).padStart(2, '0')}:${String(minute).padStart(
@@ -57,10 +81,12 @@ function PremiumTimeModalInner({
   )} ${period}`;
 
   function stepHour(delta: number) {
+    hapticSelection();
     setHour12((prev) => ((prev - 1 + delta + 12) % 12) + 1);
   }
 
   function stepMinute(delta: number) {
+    hapticSelection();
     setMinute((prev) => {
       const snapped = Math.floor(prev / 5) * 5;
       return (snapped + delta + 60) % 60;
@@ -68,9 +94,32 @@ function PremiumTimeModalInner({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={[styles.card, theme.shadows.floating]}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+      <View style={styles.overlayWrap}>
+        <Animated.View style={[styles.overlayBackdrop, { opacity: backdropOpacity }]} />
+        <Animated.View
+          style={[
+            styles.card,
+            theme.shadows.floating,
+            {
+              opacity: cardAnim,
+              transform: [
+                {
+                  scale: cardAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.92, 1],
+                  }),
+                },
+                {
+                  translateY: cardAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [20, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
           {/* Airy Minimalist White Header (matches PremiumCalendarModal) */}
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
@@ -95,6 +144,7 @@ function PremiumTimeModalInner({
                   key={preset.value}
                   style={[styles.presetPill, active ? styles.presetPillActive : null]}
                   onPress={() => {
+                    hapticSelection();
                     const p = parse24Hour(preset.value);
                     setHour12(p.hour12);
                     setMinute(p.minute);
@@ -151,7 +201,10 @@ function PremiumTimeModalInner({
               <Text style={styles.stepperLabel}>Period</Text>
               <Pressable
                 style={[styles.periodBtn, period === 'AM' ? styles.periodBtnActive : null]}
-                onPress={() => setPeriod('AM')}
+                onPress={() => {
+                  hapticSelection();
+                  setPeriod('AM');
+                }}
               >
                 <Text
                   style={[
@@ -164,7 +217,10 @@ function PremiumTimeModalInner({
               </Pressable>
               <Pressable
                 style={[styles.periodBtn, period === 'PM' ? styles.periodBtnActive : null]}
-                onPress={() => setPeriod('PM')}
+                onPress={() => {
+                  hapticSelection();
+                  setPeriod('PM');
+                }}
               >
                 <Text
                   style={[
@@ -196,18 +252,25 @@ function PremiumTimeModalInner({
           </View>
 
           <View style={styles.bottomHandle} />
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
+  overlayWrap: {
     flex: 1,
-    backgroundColor: 'rgba(13,43,29,0.45)',
     justifyContent: 'center',
     padding: 18,
+  },
+  overlayBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(13,43,29,0.45)',
   },
   card: {
     backgroundColor: theme.colors.surface,

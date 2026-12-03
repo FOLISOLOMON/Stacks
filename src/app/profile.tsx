@@ -15,6 +15,7 @@ import {
   View,
 } from 'react-native';
 import { AppButton } from '../components/AppButton';
+import { FadeInView } from '../components/FadeInView';
 import { FooterNote } from '../components/FooterNote';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { getProfile, listGoals, listPlanSummaries, updateProfile } from '../db';
@@ -136,148 +137,154 @@ export default function ProfileScreen() {
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Deep Forest Profile Hero Card */}
-        <View style={[styles.heroCard, theme.shadows.floating]}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.avatarLarge}>
-              <Text style={styles.avatarLargeText}>{profile?.initials ?? 'SZ'}</Text>
+        <FadeInView delay={0}>
+          <View style={[styles.heroCard, theme.shadows.floating]}>
+            <View style={styles.heroTopRow}>
+              <View style={styles.avatarLarge}>
+                <Text style={styles.avatarLargeText}>{profile?.initials ?? 'SZ'}</Text>
+              </View>
+              <Pressable
+                style={({ pressed }) => [styles.editNamePill, pressed ? { opacity: 0.85 } : null]}
+                onPress={() => {
+                  setNameInput(profile?.display_name ?? '');
+                  setEditModalOpen(true);
+                }}
+              >
+                <Ionicons name="pencil" size={13} color={theme.colors.forest} />
+                <Text style={styles.editNameText}>Edit Name</Text>
+              </Pressable>
             </View>
-            <Pressable
-              style={({ pressed }) => [styles.editNamePill, pressed ? { opacity: 0.85 } : null]}
-              onPress={() => {
-                setNameInput(profile?.display_name ?? '');
-                setEditModalOpen(true);
-              }}
-            >
-              <Ionicons name="pencil" size={13} color={theme.colors.forest} />
-              <Text style={styles.editNameText}>Edit Name</Text>
-            </Pressable>
-          </View>
 
-          <Text style={styles.displayName}>{profile?.display_name ?? 'STACKZ Saver'}</Text>
-          <View style={styles.currencyBadge}>
-            <Ionicons name="cash-outline" size={14} color={theme.colors.lime} />
-            <Text style={styles.currencyText}>Ghanaian Cedi · GH₵</Text>
+            <Text style={styles.displayName}>{profile?.display_name ?? 'STACKZ Saver'}</Text>
+            <View style={styles.currencyBadge}>
+              <Ionicons name="cash-outline" size={14} color={theme.colors.lime} />
+              <Text style={styles.currencyText}>Ghanaian Cedi · GH₵</Text>
+            </View>
           </View>
-        </View>
+        </FadeInView>
 
         {/* Archive & History Shortcuts */}
-        <Text style={styles.sectionTitle}>Archives & History</Text>
-        <View style={[styles.card, theme.shadows.card]}>
-          <Pressable
-            style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
-            onPress={() => router.push('/plans/archived')}
-          >
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: theme.colors.limeSoft }]}>
-                <Ionicons name="archive-outline" size={18} color={theme.colors.forest} />
+        <FadeInView delay={55}>
+          <Text style={styles.sectionTitle}>Archives & History</Text>
+          <View style={[styles.card, theme.shadows.card]}>
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
+              onPress={() => router.push('/plans/archived')}
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.limeSoft }]}>
+                  <Ionicons name="archive-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <View>
+                  <Text style={styles.rowTitle}>Archived Plans</Text>
+                  <Text style={styles.rowSub}>View or restore retired savings plans</Text>
+                </View>
               </View>
-              <View>
-                <Text style={styles.rowTitle}>Archived Plans</Text>
-                <Text style={styles.rowSub}>View or restore retired savings plans</Text>
+              <View style={styles.rowRight}>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countText}>{archivedPlansCount}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
               </View>
-            </View>
-            <View style={styles.rowRight}>
-              <View style={styles.countBadge}>
-                <Text style={styles.countText}>{archivedPlansCount}</Text>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
+              onPress={() => router.push('/goals/archived')}
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.successLight }]}>
+                  <Ionicons name="flag-outline" size={18} color={theme.colors.success} />
+                </View>
+                <View>
+                  <Text style={styles.rowTitle}>Archived Goals</Text>
+                  <Text style={styles.rowSub}>View or restore retired goals</Text>
+                </View>
+              </View>
+              <View style={styles.rowRight}>
+                <View style={styles.countBadge}>
+                  <Text style={styles.countText}>{archivedGoalsCount}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+              </View>
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.row,
+                styles.rowLast,
+                pressed ? styles.rowPressed : null,
+              ]}
+              onPress={() => router.push('/activity')}
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.surfaceMuted }]}>
+                  <Ionicons name="receipt-outline" size={18} color={theme.colors.emerald} />
+                </View>
+                <View>
+                  <Text style={styles.rowTitle}>Recent Activity</Text>
+                  <Text style={styles.rowSub}>Full audit log of recorded actions</Text>
+                </View>
               </View>
               <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </View>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
-            onPress={() => router.push('/goals/archived')}
-          >
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: theme.colors.successLight }]}>
-                <Ionicons name="flag-outline" size={18} color={theme.colors.success} />
-              </View>
-              <View>
-                <Text style={styles.rowTitle}>Archived Goals</Text>
-                <Text style={styles.rowSub}>View or restore retired goals</Text>
-              </View>
-            </View>
-            <View style={styles.rowRight}>
-              <View style={styles.countBadge}>
-                <Text style={styles.countText}>{archivedGoalsCount}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-            </View>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.row,
-              styles.rowLast,
-              pressed ? styles.rowPressed : null,
-            ]}
-            onPress={() => router.push('/activity')}
-          >
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: theme.colors.surfaceMuted }]}>
-                <Ionicons name="receipt-outline" size={18} color={theme.colors.emerald} />
-              </View>
-              <View>
-                <Text style={styles.rowTitle}>Recent Activity</Text>
-                <Text style={styles.rowSub}>Full audit log of recorded actions</Text>
-              </View>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-          </Pressable>
-        </View>
-
-        {/* Reminders & Preferences */}
-        <Text style={styles.sectionTitle}>Reminders & Storage</Text>
-        <View style={[styles.card, theme.shadows.card]}>
-          <View style={styles.row}>
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: theme.colors.accentLight }]}>
-                <Ionicons name="notifications-outline" size={18} color={theme.colors.accent} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>Daily Reminders</Text>
-                <Text style={styles.rowSub}>
-                  {remindersGranted ? 'Notifications enabled' : 'Notifications not enabled'}
-                </Text>
-              </View>
-            </View>
-            <Pressable style={styles.refreshBtn} onPress={handleRefreshReminders}>
-              <Text style={styles.refreshBtnText}>Refresh</Text>
             </Pressable>
           </View>
+        </FadeInView>
 
-          <Pressable
-            style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
-            onPress={handleTestReminder}
-          >
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: theme.colors.limeSoft }]}>
-                <Ionicons name="paper-plane-outline" size={18} color={theme.colors.forest} />
+        {/* Reminders & Preferences */}
+        <FadeInView delay={110}>
+          <Text style={styles.sectionTitle}>Reminders & Storage</Text>
+          <View style={[styles.card, theme.shadows.card]}>
+            <View style={styles.row}>
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.accentLight }]}>
+                  <Ionicons name="notifications-outline" size={18} color={theme.colors.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Daily Reminders</Text>
+                  <Text style={styles.rowSub}>
+                    {remindersGranted ? 'Notifications enabled' : 'Notifications not enabled'}
+                  </Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>Send Test Reminder (5s)</Text>
-                <Text style={styles.rowSub}>
-                  Verify that reminder alerts work on this device
-                </Text>
-              </View>
+              <Pressable style={styles.refreshBtn} onPress={handleRefreshReminders}>
+                <Text style={styles.refreshBtnText}>Refresh</Text>
+              </Pressable>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
-          </Pressable>
 
-          <View style={[styles.row, styles.rowLast]}>
-            <View style={styles.rowLeft}>
-              <View style={[styles.iconCircle, { backgroundColor: theme.colors.surfaceMuted }]}>
-                <Ionicons name="phone-portrait-outline" size={18} color={theme.colors.forest} />
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
+              onPress={handleTestReminder}
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.limeSoft }]}>
+                  <Ionicons name="paper-plane-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Send Test Reminder (5s)</Text>
+                  <Text style={styles.rowSub}>
+                    Verify that reminder alerts work on this device
+                  </Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>Local-First Storage</Text>
-                <Text style={styles.rowSub}>
-                  All plans, goals & records saved offline on device · v1.0.0
-                </Text>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+
+            <View style={[styles.row, styles.rowLast]}>
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.surfaceMuted }]}>
+                  <Ionicons name="phone-portrait-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Local-First Storage</Text>
+                  <Text style={styles.rowSub}>
+                    All plans, goals & records saved offline on device · v1.0.0
+                  </Text>
+                </View>
               </View>
             </View>
           </View>
-        </View>
+        </FadeInView>
 
         <FooterNote />
       </ScrollView>

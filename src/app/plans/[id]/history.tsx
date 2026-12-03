@@ -10,7 +10,10 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AnimatedProgressBar } from '../../../components/AnimatedProgressBar';
+import { FadeInView } from '../../../components/FadeInView';
 import { FooterNote } from '../../../components/FooterNote';
+import { ScalePressable } from '../../../components/ScalePressable';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { getIncreasingPlanDetail, reverseContribution, type IncreasingPlanDetail } from '../../../db';
 import {
@@ -105,73 +108,77 @@ export default function PlanHistoryScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Image 3-inspired Horizontal Lime Comparison Chart */}
         {cycleStats.length > 0 ? (
-          <View style={[styles.chartCard, theme.shadows.card]}>
-            <View style={styles.chartHeader}>
-              <Text style={styles.chartTitle}>Cycle Totals Comparison</Text>
-              <Ionicons name="bar-chart-outline" size={18} color={theme.colors.textMuted} />
+          <FadeInView delay={0}>
+            <View style={[styles.chartCard, theme.shadows.card]}>
+              <View style={styles.chartHeader}>
+                <Text style={styles.chartTitle}>Cycle Totals Comparison</Text>
+                <Ionicons name="bar-chart-outline" size={18} color={theme.colors.textMuted} />
+              </View>
+              {cycleStats.map(({ cycle, total }, idx) => {
+                const barPct = total > 0 ? Math.max(8, Math.round((total / maxTotal) * 100)) : 0;
+                return (
+                  <View key={cycle.id} style={styles.barGroup}>
+                    <View style={styles.barLabelRow}>
+                      <Text style={styles.barLabel}>Cycle {cycle.cycle_number}</Text>
+                      <Text style={styles.barAmount}>({formatCurrency(total)})</Text>
+                    </View>
+                    <AnimatedProgressBar
+                      progress={barPct}
+                      height={12}
+                      fillColor={theme.colors.lime}
+                      trackColor={theme.colors.surfaceMuted}
+                      delay={100 + idx * 65}
+                    />
+                  </View>
+                );
+              })}
             </View>
-            {cycleStats.map(({ cycle, total }) => {
-              const barPct = total > 0 ? Math.max(8, Math.round((total / maxTotal) * 100)) : 0;
-              return (
-                <View key={cycle.id} style={styles.barGroup}>
-                  <View style={styles.barLabelRow}>
-                    <Text style={styles.barLabel}>Cycle {cycle.cycle_number}</Text>
-                    <Text style={styles.barAmount}>({formatCurrency(total)})</Text>
-                  </View>
-                  <View style={styles.barTrack}>
-                    <View style={[styles.barFill, { width: `${barPct}%` }]} />
-                  </View>
-                </View>
-              );
-            })}
-          </View>
+          </FadeInView>
         ) : null}
 
         <Text style={styles.sectionTitle}>Cycles ({detail.cycles.length})</Text>
-        {cycleStats.map(({ cycle, total }) => (
-          <Pressable
-            key={cycle.id}
-            style={({ pressed }) => [
-              styles.cycleCard,
-              theme.shadows.card,
-              pressed ? styles.pressed : null,
-            ]}
-            onPress={() => router.push(`/plans/cycle/${cycle.id}`)}
-          >
-            <View style={styles.cycleTop}>
-              <Text style={styles.cycleTitle}>Cycle {cycle.cycle_number}</Text>
-              <View
-                style={[
-                  styles.badge,
-                  cycle.status === 'active'
-                    ? { backgroundColor: theme.colors.limeSoft }
-                    : { backgroundColor: theme.colors.surfaceMuted },
-                ]}
-              >
-                <Text
+        {cycleStats.map(({ cycle, total }, idx) => (
+          <FadeInView key={cycle.id} delay={Math.min(idx * 45, 200)}>
+            <ScalePressable
+              haptic="light"
+              contentStyle={[styles.cycleCard, theme.shadows.card]}
+              onPress={() => router.push(`/plans/cycle/${cycle.id}`)}
+            >
+              <View style={styles.cycleTop}>
+                <Text style={styles.cycleTitle}>Cycle {cycle.cycle_number}</Text>
+                <View
                   style={[
-                    styles.badgeText,
+                    styles.badge,
                     cycle.status === 'active'
-                      ? { color: theme.colors.forest }
-                      : { color: theme.colors.textSecondary },
+                      ? { backgroundColor: theme.colors.limeSoft }
+                      : { backgroundColor: theme.colors.surfaceMuted },
                   ]}
                 >
-                  {cycle.status.toUpperCase()}
-                </Text>
+                  <Text
+                    style={[
+                      styles.badgeText,
+                      cycle.status === 'active'
+                        ? { color: theme.colors.forest }
+                        : { color: theme.colors.textSecondary },
+                    ]}
+                  >
+                    {cycle.status.toUpperCase()}
+                  </Text>
+                </View>
               </View>
-            </View>
-            <Text style={styles.cycleSub}>
-              Started {formatDisplayDate(cycle.start_date)} · {cycle.duration_days} days (
-              {formatCurrency(cycle.start_amount)} + {formatCurrency(cycle.daily_increase)}/day)
-            </Text>
-            <View style={styles.cycleBottom}>
-              <Text style={styles.cycleTotal}>Saved: {formatCurrency(total)}</Text>
-              <View style={styles.inspectRow}>
-                <Text style={styles.inspectLink}>Inspect</Text>
-                <Ionicons name="chevron-forward" size={14} color={theme.colors.emerald} />
+              <Text style={styles.cycleSub}>
+                Started {formatDisplayDate(cycle.start_date)} · {cycle.duration_days} days (
+                {formatCurrency(cycle.start_amount)} + {formatCurrency(cycle.daily_increase)}/day)
+              </Text>
+              <View style={styles.cycleBottom}>
+                <Text style={styles.cycleTotal}>Saved: {formatCurrency(total)}</Text>
+                <View style={styles.inspectRow}>
+                  <Text style={styles.inspectLink}>Inspect</Text>
+                  <Ionicons name="chevron-forward" size={14} color={theme.colors.emerald} />
+                </View>
               </View>
-            </View>
-          </Pressable>
+            </ScalePressable>
+          </FadeInView>
         ))}
 
         <Text style={[styles.sectionTitle, { marginTop: theme.spacing.md }]}>

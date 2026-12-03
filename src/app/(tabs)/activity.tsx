@@ -10,10 +10,12 @@ import {
   Text,
   View,
 } from 'react-native';
+import { FadeInView } from '../../components/FadeInView';
 import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listRecentActivity } from '../../db';
 import { formatCurrency, type ActivityRecord } from '../../domain';
+import { hapticSelection } from '../../haptics';
 import { theme } from '../../theme';
 
 type ActivityFilter = 'all' | 'plan' | 'goal' | 'reversals';
@@ -130,7 +132,10 @@ export default function ActivityTabScreen() {
             <Pressable
               key={tab.key}
               style={[styles.filterPill, active ? styles.filterPillActive : null]}
-              onPress={() => setFilter(tab.key)}
+              onPress={() => {
+                hapticSelection();
+                setFilter(tab.key);
+              }}
             >
               <Text style={[styles.filterText, active ? styles.filterTextActive : null]}>
                 {tab.label}
@@ -156,56 +161,60 @@ export default function ActivityTabScreen() {
         {loading ? (
           <ActivityIndicator size="large" color={theme.colors.forest} style={styles.loader} />
         ) : filtered.length === 0 ? (
-          <View style={[styles.emptyBox, theme.shadows.card]}>
-            <View style={styles.emptyIconCircle}>
-              <Ionicons name="receipt-outline" size={26} color={theme.colors.forest} />
+          <FadeInView delay={40}>
+            <View style={[styles.emptyBox, theme.shadows.card]}>
+              <View style={styles.emptyIconCircle}>
+                <Ionicons name="receipt-outline" size={26} color={theme.colors.forest} />
+              </View>
+              <Text style={styles.emptyTitle}>No activity yet</Text>
+              <Text style={styles.emptyText}>
+                Actions across your savings plans and goals will appear here.
+              </Text>
             </View>
-            <Text style={styles.emptyTitle}>No activity yet</Text>
-            <Text style={styles.emptyText}>
-              Actions across your savings plans and goals will appear here.
-            </Text>
-          </View>
+          </FadeInView>
         ) : (
-          <View style={[styles.listCard, theme.shadows.card]}>
-            {filtered.map((item, idx) => {
-              const vis = getRowVisuals(item);
-              const isLast = idx === filtered.length - 1;
-              return (
-                <Pressable
-                  key={item.id}
-                  style={({ pressed }) => [
-                    styles.row,
-                    !isLast ? styles.rowBorder : null,
-                    pressed ? { backgroundColor: theme.colors.surfaceMuted } : null,
-                  ]}
-                  onPress={() => handlePress(item)}
-                >
-                  <View style={[styles.iconCircle, { backgroundColor: vis.bg }]}>
-                    <Ionicons name={vis.icon} size={20} color={vis.color} />
-                  </View>
-                  <View style={styles.rowBody}>
-                    <Text style={styles.refName} numberOfLines={1}>
-                      {item.ref_name}
-                    </Text>
-                    <Text style={styles.message}>{item.message}</Text>
-                    <Text style={styles.time}>
-                      {new Date(item.at).toLocaleString()}
-                    </Text>
-                  </View>
-                  <View style={styles.rowRight}>
-                    <Text style={[styles.tagText, { color: vis.tagColor }]}>
-                      {vis.tag}
-                    </Text>
-                    {item.amount_pesewas !== null ? (
-                      <Text style={styles.amountText}>
-                        {formatCurrency(Math.abs(item.amount_pesewas))}
+          <FadeInView delay={40}>
+            <View style={[styles.listCard, theme.shadows.card]}>
+              {filtered.map((item, idx) => {
+                const vis = getRowVisuals(item);
+                const isLast = idx === filtered.length - 1;
+                return (
+                  <Pressable
+                    key={item.id}
+                    style={({ pressed }) => [
+                      styles.row,
+                      !isLast ? styles.rowBorder : null,
+                      pressed ? { backgroundColor: theme.colors.surfaceMuted } : null,
+                    ]}
+                    onPress={() => handlePress(item)}
+                  >
+                    <View style={[styles.iconCircle, { backgroundColor: vis.bg }]}>
+                      <Ionicons name={vis.icon} size={20} color={vis.color} />
+                    </View>
+                    <View style={styles.rowBody}>
+                      <Text style={styles.refName} numberOfLines={1}>
+                        {item.ref_name}
                       </Text>
-                    ) : null}
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
+                      <Text style={styles.message}>{item.message}</Text>
+                      <Text style={styles.time}>
+                        {new Date(item.at).toLocaleString()}
+                      </Text>
+                    </View>
+                    <View style={styles.rowRight}>
+                      <Text style={[styles.tagText, { color: vis.tagColor }]}>
+                        {vis.tag}
+                      </Text>
+                      {item.amount_pesewas !== null ? (
+                        <Text style={styles.amountText}>
+                          {formatCurrency(Math.abs(item.amount_pesewas))}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </FadeInView>
         )}
 
         <FooterNote />

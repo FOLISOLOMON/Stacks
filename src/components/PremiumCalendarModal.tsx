@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useMemo, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { addDays, formatDisplayDate, toDateString } from '../domain';
+import { hapticSelection } from '../haptics';
 import { theme } from '../theme';
 import { AppButton } from './AppButton';
 
@@ -55,6 +56,29 @@ function PremiumCalendarModalInner({
   const [draftDate, setDraftDate] = useState(initial);
   const [viewYear, setViewYear] = useState(() => parseYMD(initial).year);
   const [viewMonth, setViewMonth] = useState(() => parseYMD(initial).month); // 1..12
+  const [backdropOpacity] = useState(() => new Animated.Value(0));
+  const [cardAnim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const anim = Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 1,
+        duration: 180,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(cardAnim, {
+        toValue: 1,
+        damping: 20,
+        stiffness: 220,
+        useNativeDriver: true,
+      }),
+    ]);
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [backdropOpacity, cardAnim]);
 
   const tomorrowStr = useMemo(() => addDays(todayStr, 1), [todayStr]);
 
@@ -116,6 +140,7 @@ function PremiumCalendarModalInner({
   }, [viewYear, viewMonth]);
 
   function goPrevMonth() {
+    hapticSelection();
     if (viewMonth === 1) {
       setViewYear((y) => y - 1);
       setViewMonth(12);
@@ -125,6 +150,7 @@ function PremiumCalendarModalInner({
   }
 
   function goNextMonth() {
+    hapticSelection();
     if (viewMonth === 12) {
       setViewYear((y) => y + 1);
       setViewMonth(1);
@@ -135,6 +161,7 @@ function PremiumCalendarModalInner({
 
   function handleSelectCell(cell: CalendarCell) {
     if (minDate && cell.dateStr < minDate) return;
+    hapticSelection();
     setDraftDate(cell.dateStr);
     if (!cell.inCurrentMonth) {
       const parsed = parseYMD(cell.dateStr);
@@ -145,6 +172,7 @@ function PremiumCalendarModalInner({
 
   function selectQuickDate(dateStr: string) {
     if (minDate && dateStr < minDate) return;
+    hapticSelection();
     setDraftDate(dateStr);
     const parsed = parseYMD(dateStr);
     setViewYear(parsed.year);
@@ -157,9 +185,32 @@ function PremiumCalendarModalInner({
   ].filter((opt) => !minDate || opt.dateStr >= minDate);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={[styles.card, theme.shadows.floating]}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+      <View style={styles.overlayWrap}>
+        <Animated.View style={[styles.overlayBackdrop, { opacity: backdropOpacity }]} />
+        <Animated.View
+          style={[
+            styles.card,
+            theme.shadows.floating,
+            {
+              opacity: cardAnim,
+              transform: [
+                {
+                  scale: cardAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.92, 1],
+                  }),
+                },
+                {
+                  translateY: cardAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [20, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
           {/* Compact Minimalist Header */}
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
@@ -304,18 +355,25 @@ function PremiumCalendarModalInner({
 
           {/* Subtle Bottom Handle */}
           <View style={styles.bottomHandle} />
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
+  overlayWrap: {
     flex: 1,
-    backgroundColor: 'rgba(13,43,29,0.45)',
     justifyContent: 'center',
     padding: 18,
+  },
+  overlayBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(13,43,29,0.45)',
   },
   card: {
     backgroundColor: theme.colors.surface,
