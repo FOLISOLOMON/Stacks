@@ -51,7 +51,7 @@ function TabBarItem({
       iconScale.setValue(0.86);
       const anim = Animated.timing(iconScale, {
         toValue: 1,
-        duration: 240,
+        duration: 300,
         easing: EASE_OUT_SILK,
         useNativeDriver: true,
       });
@@ -156,13 +156,13 @@ export function FloatingTabBar({
       Animated.sequence([
         Animated.timing(indicatorScaleX, {
           toValue: 1.14,
-          duration: 130,
+          duration: 180,
           easing: EASE_IN_OUT_SMOOTH,
           useNativeDriver: true,
         }),
         Animated.timing(indicatorScaleX, {
           toValue: 1,
-          duration: 190,
+          duration: 280,
           easing: EASE_OUT_SILK,
           useNativeDriver: true,
         }),
