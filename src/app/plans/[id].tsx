@@ -5,7 +5,9 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -512,8 +514,17 @@ export default function PlanDetailScreen() {
           }
         />
 
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Hero Dark Forest Card */}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <ScrollView
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+          >
+            {/* Hero Dark Forest Card */}
           <FadeInView delay={0}>
             <Animated.View
               style={[
@@ -788,6 +799,7 @@ export default function PlanDetailScreen() {
             )}
           </View>
         </ScrollView>
+        </KeyboardAvoidingView>
 
         {/* Custom Amount Modal */}
         <Modal
@@ -796,7 +808,10 @@ export default function PlanDetailScreen() {
           animationType="fade"
           onRequestClose={() => setCustomModalOpen(false)}
         >
-          <View style={styles.modalOverlay}>
+          <KeyboardAvoidingView
+            style={styles.modalOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>Saved a Different Amount</Text>
               <Text style={styles.modalSubtitle}>
@@ -831,7 +846,7 @@ export default function PlanDetailScreen() {
                 />
               </View>
             </View>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         {/* Edit Increasing Plan Modal */}
@@ -841,8 +856,15 @@ export default function PlanDetailScreen() {
           animationType="slide"
           onRequestClose={() => setEditModalOpen(false)}
         >
-          <View style={styles.modalOverlay}>
-            <ScrollView contentContainerStyle={styles.modalScrollCenter}>
+          <KeyboardAvoidingView
+            style={styles.modalOverlay}
+            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          >
+            <ScrollView
+              contentContainerStyle={styles.modalScrollCenter}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+            >
               <View style={styles.modalCard}>
                 <Text style={styles.modalTitle}>Edit Plan Settings</Text>
                 <View style={styles.noticeBox}>
@@ -933,7 +955,7 @@ export default function PlanDetailScreen() {
                 </View>
               </View>
             </ScrollView>
-          </View>
+          </KeyboardAvoidingView>
         </Modal>
 
         <SuccessToast message={toastMsg} triggerKey={toastKey} />
@@ -959,8 +981,17 @@ export default function PlanDetailScreen() {
         showBack
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <FadeInView delay={0}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <FadeInView delay={0}>
           <Animated.View
             style={[
               styles.heroCard,
@@ -1140,7 +1171,8 @@ export default function PlanDetailScreen() {
             </Pressable>
           </View>
         )}
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       {/* Edit Flexible Plan Modal */}
       <Modal
@@ -1149,7 +1181,10 @@ export default function PlanDetailScreen() {
         animationType="fade"
         onRequestClose={() => setEditModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Edit Flexible Plan</Text>
             <Text style={styles.label}>Plan Name</Text>
@@ -1183,7 +1218,7 @@ export default function PlanDetailScreen() {
               />
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <SuccessToast message={toastMsg} triggerKey={toastKey} />

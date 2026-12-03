@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -205,7 +207,16 @@ export default function NewPlanScreen() {
     <View style={styles.screen}>
       <ScreenHeader title="New Savings Plan" subtitle="Configure your routine" showBack />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
         {/* Botanical Fintech Intro Banner */}
         <View style={[styles.introBanner, theme.shadows.card]}>
           <View style={styles.introIconBox}>
@@ -549,7 +560,8 @@ export default function NewPlanScreen() {
             submitting || (planType === 'increasing' && priorInfo.cycleAlreadyElapsed)
           }
         />
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

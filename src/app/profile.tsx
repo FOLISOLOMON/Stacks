@@ -5,6 +5,7 @@ import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -14,11 +15,21 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { exportBackupFile, pickAndParseBackupFile } from '../backup';
 import { AppButton } from '../components/AppButton';
 import { FadeInView } from '../components/FadeInView';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { getProfile, listGoals, listPlanSummaries, updateProfile } from '../db';
+import { SuccessToast } from '../components/SuccessToast';
+import {
+  getProfile,
+  listGoals,
+  listPlanSummaries,
+  restoreDataFromBackup,
+  syncAllActivePlanCycles,
+  updateProfile,
+} from '../db';
 import type { UserProfile } from '../domain';
+import { hapticSuccess } from '../haptics';
 import {
   ensureNotificationPermission,
   rescheduleAllReminders,
@@ -37,6 +48,15 @@ export default function ProfileScreen() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [nameInput, setNameInput] = useState('');
   const [saving, setSaving] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastKey, setToastKey] = useState(0);
+
+  function showToast(msg: string) {
+    hapticSuccess();
+    setToastMsg(msg);
+    setToastKey((k) => k + 1);
+  }
 
   const load = useCallback(async () => {
     try {
@@ -116,6 +136,76 @@ export default function ProfileScreen() {
         'Could Not Send Notification',
         'Make sure notification permissions are enabled for Expo Go / STACKZ in your device settings.'
       );
+    }
+  }
+
+  async function handleExportBackup() {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const { fileName } = await exportBackupFile();
+      showToast(`Backup ready (${fileName})`);
+    } catch (err) {
+      Alert.alert(
+        'Export Failed',
+        err instanceof Error ? err.message : 'Could not export backup file.'
+      );
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function handleRestoreBackup() {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const picked = await pickAndParseBackupFile();
+      if (picked.status === 'canceled') return;
+      if (picked.status === 'error') {
+        Alert.alert('Invalid Backup File', picked.error);
+        return;
+      }
+
+      const { payload, summary, fileName } = picked;
+      const exportedDate = new Date(payload.exportedAt).toLocaleString();
+
+      Alert.alert(
+        'Restore STACKZ Backup?',
+        `File: ${fileName}\nExported: ${exportedDate}\n\nIncludes ${summary.plansCount} plan(s), ${summary.goalsCount} goal(s), and ${summary.contributionsCount} active contribution(s).\n\nThis will replace all current data on this device.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Restore',
+            style: 'destructive',
+            onPress: async () => {
+              setBackupBusy(true);
+              try {
+                await restoreDataFromBackup(payload);
+                await syncAllActivePlanCycles();
+                await rescheduleAllReminders();
+                await load();
+                showToast(
+                  `Restored ${summary.plansCount} plan(s) & ${summary.goalsCount} goal(s)`
+                );
+              } catch (err) {
+                Alert.alert(
+                  'Restore Failed',
+                  err instanceof Error ? err.message : 'Could not restore backup.'
+                );
+              } finally {
+                setBackupBusy(false);
+              }
+            },
+          },
+        ]
+      );
+    } catch (err) {
+      Alert.alert(
+        'Restore Error',
+        err instanceof Error ? err.message : 'Could not open backup file.'
+      );
+    } finally {
+      setBackupBusy(false);
     }
   }
 
@@ -284,6 +374,54 @@ export default function ProfileScreen() {
             </View>
           </View>
         </FadeInView>
+
+        {/* Data & Backup */}
+        <FadeInView delay={155}>
+          <Text style={styles.sectionTitle}>Data & Backup</Text>
+          <View style={[styles.card, theme.shadows.card]}>
+            <Pressable
+              style={({ pressed }) => [styles.row, pressed ? styles.rowPressed : null]}
+              onPress={handleExportBackup}
+              disabled={backupBusy}
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.limeSoft }]}>
+                  <Ionicons name="cloud-upload-outline" size={18} color={theme.colors.forest} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Export Backup (JSON)</Text>
+                  <Text style={styles.rowSub}>
+                    Save or share a full copy of your plans, goals & history
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.row,
+                styles.rowLast,
+                pressed ? styles.rowPressed : null,
+              ]}
+              onPress={handleRestoreBackup}
+              disabled={backupBusy}
+            >
+              <View style={styles.rowLeft}>
+                <View style={[styles.iconCircle, { backgroundColor: theme.colors.successLight }]}>
+                  <Ionicons name="cloud-download-outline" size={18} color={theme.colors.success} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>Restore Backup</Text>
+                  <Text style={styles.rowSub}>
+                    Import a saved STACKZ JSON backup file
+                  </Text>
+                </View>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+            </Pressable>
+          </View>
+        </FadeInView>
       </ScrollView>
 
       {/* Edit Name Modal */}
@@ -293,7 +431,10 @@ export default function ProfileScreen() {
         animationType="fade"
         onRequestClose={() => setEditModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Edit Display Name</Text>
             <Text style={styles.modalSub}>
@@ -325,8 +466,10 @@ export default function ProfileScreen() {
               />
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
+
+      <SuccessToast message={toastMsg} triggerKey={toastKey} />
     </View>
   );
 }

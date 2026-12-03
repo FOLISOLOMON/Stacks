@@ -9,8 +9,9 @@ import {
   splitContribution,
 } from './increasing';
 import { formatCurrency, parseCurrencyToPesewas } from './money';
+import { parseAndValidateBackup, serializeBackup } from './backup';
 import { computeGoalProgress } from './goals';
-import type { Contribution, Cycle } from './types';
+import type { Contribution, Cycle, Goal, Plan } from './types';
 
 function makeCycle(overrides: Partial<Cycle> = {}): Cycle {
   return {
@@ -338,5 +339,117 @@ describe('Prior cycle days for already-started savers', () => {
     const info = getPriorCycleDays('2026-11-01', 14, '2026-12-02');
     expect(info.cycleAlreadyElapsed).toBe(true);
     expect(info.priorDays).toEqual([]);
+  });
+});
+
+describe('Backup serialization and validation', () => {
+  it('round-trips a valid backup and returns accurate counts', () => {
+    const plan: Plan = {
+      id: 'plan-1',
+      type: 'increasing',
+      name: '30-Day Challenge',
+      status: 'active',
+      start_amount: 100,
+      daily_increase: 100,
+      duration_days: 30,
+      suggested_amount: null,
+      reminder_enabled: 0,
+      reminder_time: null,
+      archived_at: null,
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-01T00:00:00Z',
+      deleted: 0,
+    };
+    const cycle = makeCycle();
+    const goal: Goal = {
+      id: 'goal-1',
+      name: 'Laptop',
+      target_pesewas: 500000,
+      status: 'active',
+      archived_at: null,
+      created_at: '2026-12-01T00:00:00Z',
+      updated_at: '2026-12-01T00:00:00Z',
+      deleted: 0,
+    };
+    const contrib = makeContribution({
+      id: 'c1',
+      owner_type: 'plan',
+      owner_id: 'plan-1',
+      cycle_id: 'cycle-1',
+    });
+
+    const json = serializeBackup(
+      {
+        user_profile: [
+          {
+            id: 'default',
+            display_name: 'Kwame',
+            initials: 'KW',
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+        ],
+        plans: [plan],
+        cycles: [cycle],
+        contributions: [contrib],
+        goals: [goal],
+        activity: [],
+      },
+      2,
+      '2026-12-03T01:00:00Z'
+    );
+
+    const parsed = parseAndValidateBackup(json);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.summary).toEqual({
+        plansCount: 1,
+        cyclesCount: 1,
+        contributionsCount: 1,
+        goalsCount: 1,
+        activityCount: 0,
+      });
+      expect(parsed.payload.data.plans[0].name).toBe('30-Day Challenge');
+    }
+  });
+
+  it('rejects malformed JSON', () => {
+    const res = parseAndValidateBackup('{not-json');
+    expect(res.ok).toBe(false);
+  });
+
+  it('rejects wrong backup format or unsupported version', () => {
+    const wrongFormat = JSON.stringify({
+      format: 'other-app',
+      version: 1,
+      exportedAt: '2026-12-03T00:00:00Z',
+      dbVersion: 2,
+      data: { user_profile: [], plans: [], cycles: [], contributions: [], goals: [], activity: [] },
+    });
+    expect(parseAndValidateBackup(wrongFormat).ok).toBe(false);
+
+    const wrongVersion = JSON.stringify({
+      format: 'stackz-backup',
+      version: 99,
+      exportedAt: '2026-12-03T00:00:00Z',
+      dbVersion: 2,
+      data: { user_profile: [], plans: [], cycles: [], contributions: [], goals: [], activity: [] },
+    });
+    expect(parseAndValidateBackup(wrongVersion).ok).toBe(false);
+  });
+
+  it('rejects orphan cycles referencing missing plans', () => {
+    const orphanJson = serializeBackup(
+      {
+        user_profile: [],
+        plans: [],
+        cycles: [makeCycle({ plan_id: 'missing-plan' })],
+        contributions: [],
+        goals: [],
+        activity: [],
+      },
+      2
+    );
+    const res = parseAndValidateBackup(orphanJson);
+    expect(res.ok).toBe(false);
   });
 });

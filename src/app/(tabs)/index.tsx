@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Animated,
   Easing,
   Pressable,
@@ -17,12 +18,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedBottomSheet } from '../../components/AnimatedBottomSheet';
 import { FadeInView } from '../../components/FadeInView';
 import { ScalePressable } from '../../components/ScalePressable';
-import { hapticSelection } from '../../haptics';
+import { SuccessToast } from '../../components/SuccessToast';
+import { hapticSelection, hapticSuccess } from '../../haptics';
 import {
   getProfile,
   listGoals,
   listPlanSummaries,
   listRecentActivity,
+  recordToday,
   type GoalWithProgress,
   type PlanSummary,
 } from '../../db';
@@ -33,6 +36,7 @@ import {
   type ActivityRecord,
   type UserProfile,
 } from '../../domain';
+import { rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
 
 function getActivityMeta(item: ActivityRecord): {
@@ -102,6 +106,10 @@ export default function DashboardScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [remindersModalOpen, setRemindersModalOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+  const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [toastKey, setToastKey] = useState(0);
+  const [heroScale] = useState(() => new Animated.Value(1));
   const [pulseAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
@@ -217,6 +225,47 @@ export default function DashboardScreen() {
     }
   }
 
+  async function handleQuickSave(item: PlanSummary) {
+    if (savingPlanId) return;
+    setSavingPlanId(item.plan.id);
+    try {
+      const res = await recordToday(item.plan.id);
+      if (res.status === 'already_recorded') {
+        await load();
+        Alert.alert('Already Recorded', `Day ${res.dayNumber} has already been recorded today.`);
+      } else if (res.status === 'rejected') {
+        await load();
+        Alert.alert('Cannot Record', res.reason);
+      } else {
+        await rescheduleAllReminders();
+        await load();
+        hapticSuccess();
+        setToastMsg(
+          `+${formatCurrency(res.scheduledPesewas)} recorded for ${item.plan.name}!`
+        );
+        setToastKey((k) => k + 1);
+        Animated.sequence([
+          Animated.spring(heroScale, {
+            toValue: 1.02,
+            speed: 32,
+            bounciness: 6,
+            useNativeDriver: true,
+          }),
+          Animated.spring(heroScale, {
+            toValue: 1,
+            speed: 24,
+            bounciness: 6,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not record savings.');
+    } finally {
+      setSavingPlanId(null);
+    }
+  }
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -224,6 +273,8 @@ export default function DashboardScreen() {
           styles.content,
           { paddingTop: Math.max(insets.top, 14) + 8 },
         ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -359,7 +410,13 @@ export default function DashboardScreen() {
           <>
             {/* Deep Forest Green Hero Focus Card */}
             <FadeInView delay={0}>
-              <View style={[styles.heroCard, theme.shadows.floating]}>
+              <Animated.View
+                style={[
+                  styles.heroCard,
+                  theme.shadows.floating,
+                  { transform: [{ scale: heroScale }] },
+                ]}
+              >
                 <View style={styles.heroTopRow}>
                   <View style={styles.heroBadge}>
                     <Animated.View
@@ -401,31 +458,61 @@ export default function DashboardScreen() {
                       ready to record today
                     </Text>
                     <View style={styles.heroQuickList}>
-                      {pendingTodayPlans.slice(0, 2).map((item) => (
+                      {pendingTodayPlans.slice(0, 3).map((item) => {
+                        const isSavingThis = savingPlanId === item.plan.id;
+                        return (
+                          <View key={item.plan.id} style={styles.heroQuickRow}>
+                            <Pressable
+                              style={({ pressed }) => [
+                                styles.heroQuickInfoBtn,
+                                pressed ? { opacity: 0.78 } : null,
+                              ]}
+                              onPress={() => router.push(`/plans/${item.plan.id}`)}
+                            >
+                              <Text style={styles.heroQuickName} numberOfLines={1}>
+                                {item.plan.name}
+                              </Text>
+                              <Text style={styles.heroQuickMeta}>
+                                Day {item.currentDayNumber} of {item.latestCycle?.duration_days}
+                              </Text>
+                            </Pressable>
+                            <ScalePressable
+                              scaleTo={0.92}
+                              disabled={savingPlanId !== null}
+                              contentStyle={[
+                                styles.heroQuickAmountPill,
+                                savingPlanId !== null && !isSavingThis ? { opacity: 0.55 } : null,
+                              ]}
+                              onPress={() => handleQuickSave(item)}
+                            >
+                              {isSavingThis ? (
+                                <ActivityIndicator size="small" color={theme.colors.forest} />
+                              ) : (
+                                <>
+                                  <Ionicons
+                                    name="checkmark-circle"
+                                    size={14}
+                                    color={theme.colors.forest}
+                                  />
+                                  <Text style={styles.heroQuickAmountText}>
+                                    Save {formatCurrency(item.todayExpectedPesewas ?? 0)}
+                                  </Text>
+                                </>
+                              )}
+                            </ScalePressable>
+                          </View>
+                        );
+                      })}
+                      {pendingTodayPlans.length > 3 ? (
                         <Pressable
-                          key={item.plan.id}
-                          style={({ pressed }) => [
-                            styles.heroQuickRow,
-                            pressed ? { opacity: 0.85 } : null,
-                          ]}
-                          onPress={() => router.push(`/plans/${item.plan.id}`)}
+                          style={styles.morePendingLink}
+                          onPress={() => router.push('/plans')}
                         >
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.heroQuickName} numberOfLines={1}>
-                              {item.plan.name}
-                            </Text>
-                            <Text style={styles.heroQuickMeta}>
-                              Day {item.currentDayNumber} of {item.latestCycle?.duration_days}
-                            </Text>
-                          </View>
-                          <View style={styles.heroQuickAmountPill}>
-                            <Text style={styles.heroQuickAmountText}>
-                              {formatCurrency(item.todayExpectedPesewas ?? 0)}
-                            </Text>
-                            <Ionicons name="chevron-forward" size={13} color={theme.colors.forest} />
-                          </View>
+                          <Text style={styles.morePendingText}>
+                            +{pendingTodayPlans.length - 3} more pending ›
+                          </Text>
                         </Pressable>
-                      ))}
+                      ) : null}
                     </View>
                   </>
                 ) : activeDailyPlans.length > 0 ? (
@@ -459,7 +546,7 @@ export default function DashboardScreen() {
                     <Text style={styles.heroNewPillText}>New</Text>
                   </ScalePressable>
                 </View>
-              </View>
+              </Animated.View>
             </FadeInView>
 
             {/* Side-by-Side Bento KPI Cards (Independent counts, NO combined balance) */}
@@ -701,6 +788,8 @@ export default function DashboardScreen() {
           </Pressable>
         </View>
       </AnimatedBottomSheet>
+
+      <SuccessToast message={toastMsg} triggerKey={toastKey} />
     </View>
   );
 }
@@ -892,9 +981,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: theme.colors.forestMid,
     borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingLeft: 12,
+    paddingRight: 8,
+    paddingVertical: 8,
     gap: 10,
+  },
+  heroQuickInfoBtn: {
+    flex: 1,
   },
   heroQuickName: {
     color: '#FFFFFF',
@@ -910,17 +1003,29 @@ const styles = StyleSheet.create({
   heroQuickAmountPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    justifyContent: 'center',
+    gap: 4,
     backgroundColor: theme.colors.lime,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
     borderRadius: theme.radius.full,
+    minHeight: 31,
   },
   heroQuickAmountText: {
     color: theme.colors.forest,
-    fontSize: 12.5,
+    fontSize: 12,
     fontFamily: theme.fonts.semibold,
     fontVariant: ['tabular-nums'],
+  },
+  morePendingLink: {
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+    paddingHorizontal: 2,
+  },
+  morePendingText: {
+    color: theme.colors.lime,
+    fontSize: 12,
+    fontFamily: theme.fonts.medium,
   },
   heroFooterRow: {
     flexDirection: 'row',

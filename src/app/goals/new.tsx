@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -68,7 +70,16 @@ export default function NewGoalScreen() {
     <View style={styles.screen}>
       <ScreenHeader title="New Goal" subtitle="Set an independent target" showBack />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
         <View style={[styles.introBanner, theme.shadows.card]}>
           <View style={styles.introIconBox}>
             <Ionicons name="flag" size={22} color={theme.colors.lime} />
@@ -120,7 +131,8 @@ export default function NewGoalScreen() {
           onPress={handleCreate}
           disabled={submitting}
         />
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }

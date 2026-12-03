@@ -5,7 +5,9 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -273,8 +275,17 @@ export default function GoalDetailScreen() {
         showBack
       />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Deep Forest Hero Card */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          {/* Deep Forest Hero Card */}
         <FadeInView delay={0}>
           <Animated.View
             style={[
@@ -482,7 +493,8 @@ export default function GoalDetailScreen() {
             </Pressable>
           </View>
         )}
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <Modal
         visible={editModalOpen}
@@ -490,7 +502,10 @@ export default function GoalDetailScreen() {
         animationType="fade"
         onRequestClose={() => setEditModalOpen(false)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          style={styles.modalOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Edit Goal</Text>
             <Text style={styles.label}>Goal Name</Text>
@@ -523,7 +538,7 @@ export default function GoalDetailScreen() {
               />
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <SuccessToast message={toastMsg} triggerKey={toastKey} />
