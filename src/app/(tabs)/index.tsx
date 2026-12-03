@@ -14,13 +14,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AmountInput } from '../../components/AmountInput';
 import { AnimatedBottomSheet } from '../../components/AnimatedBottomSheet';
 import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
+import { AnimatedSearchDrawer } from '../../components/AnimatedSearchDrawer';
 import { AppButton } from '../../components/AppButton';
 import { FadeInView } from '../../components/FadeInView';
 import { ScalePressable } from '../../components/ScalePressable';
@@ -527,27 +527,14 @@ export default function DashboardScreen() {
           </View>
         </View>
 
-        {/* Collapsible Pill Search Bar */}
-        {searchOpen ? (
-          <FadeInView distance={-8} duration={180}>
-            <View style={[styles.searchBar, theme.shadows.card]}>
-              <Ionicons name="search-outline" size={18} color={theme.colors.textMuted} />
-              <TextInput
-                style={styles.searchInput}
-                placeholder="Search plans, goals, activity..."
-                placeholderTextColor={theme.colors.textMuted}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                autoFocus
-              />
-              {searchQuery.length > 0 ? (
-                <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
-                </Pressable>
-              ) : null}
-            </View>
-          </FadeInView>
-        ) : null}
+        {/* Animated Drop-Down & Expand Search Drawer */}
+        <AnimatedSearchDrawer
+          visible={searchOpen}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Search plans, goals, activity..."
+          bottomSpacing={14}
+        />
 
         {query.length > 0 ? (
           <View style={styles.searchResultsSection}>
@@ -1454,24 +1441,6 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.full,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    paddingHorizontal: 14,
-    height: 44,
-    marginBottom: theme.spacing.md,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 13.5,
-    fontFamily: theme.fonts.medium,
-    color: theme.colors.text,
   },
   searchResultsSection: {
     marginBottom: theme.spacing.lg,

@@ -1,6 +1,6 @@
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Platform, Vibration } from 'react-native';
 import {
   addDays,
   currentDay,
@@ -13,25 +13,40 @@ import { getDb } from './db/client';
 import { listPlansForReminders, syncAllActivePlanCycles } from './db/repos/plansRepo';
 import type { Contribution } from './domain';
 
+const REMINDER_CHANNEL_ID = 'stackz-reminders-v2';
+const REMINDER_VIBRATION_PATTERN = [0, 280, 140, 280];
+
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
+  handleNotification: async () => {
+    if (Platform.OS !== 'web') {
+      Vibration.vibrate(REMINDER_VIBRATION_PATTERN);
+    }
+    return {
+      shouldPlaySound: true,
+      shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
+    };
+  },
 });
+
+async function ensureReminderChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
+    name: 'Savings Reminders',
+    importance: AndroidImportance.HIGH,
+    sound: 'default',
+    enableVibrate: true,
+    vibrationPattern: REMINDER_VIBRATION_PATTERN,
+    lightColor: '#C6FF33',
+  });
+}
 
 export async function ensureNotificationPermission(): Promise<boolean> {
   try {
     if (Platform.OS === 'web') return false;
 
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('stackz-reminders', {
-        name: 'Savings Reminders',
-        importance: AndroidImportance.HIGH,
-      });
-    }
+    await ensureReminderChannel();
 
     const existing = await Notifications.getPermissionsAsync();
     if (existing.granted) return true;
@@ -70,6 +85,8 @@ export async function rescheduleAllReminders(): Promise<void> {
 
     const perm = await Notifications.getPermissionsAsync();
     if (!perm.granted) return;
+
+    await ensureReminderChannel();
 
     const db = await getDb();
     const now = new Date();
@@ -126,12 +143,14 @@ export async function rescheduleAllReminders(): Promise<void> {
           content: {
             title: 'STACKZ Reminder',
             body: `Today's STACKZ amount for ${plan.name}: ${formatCurrency(expected)}`,
+            sound: 'default',
+            vibrate: REMINDER_VIBRATION_PATTERN,
             data: { planId: plan.id, dayNumber: dayNum },
           },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
             date: fireDate,
-            ...(Platform.OS === 'android' ? { channelId: 'stackz-reminders' } : {}),
+            ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL_ID } : {}),
           },
         });
       }
@@ -155,12 +174,14 @@ export async function sendTestReminderNotification(): Promise<boolean> {
       content: {
         title: 'STACKZ Test Reminder',
         body: 'Notifications are working! Your daily savings reminders will appear like this.',
+        sound: 'default',
+        vibrate: REMINDER_VIBRATION_PATTERN,
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: 5,
         repeats: false,
-        ...(Platform.OS === 'android' ? { channelId: 'stackz-reminders' } : {}),
+        ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL_ID } : {}),
       },
     });
     return true;

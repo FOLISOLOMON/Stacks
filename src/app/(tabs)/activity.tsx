@@ -8,9 +8,9 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
+import { AnimatedSearchDrawer } from '../../components/AnimatedSearchDrawer';
 import { FadeInView } from '../../components/FadeInView';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listRecentActivity } from '../../db';
@@ -161,7 +161,11 @@ export default function ActivityTabScreen() {
         subtitle="Audit log of your savings and reversals"
         rightSlot={
           <Pressable
-            style={({ pressed }) => [styles.searchCircleBtn, pressed ? { opacity: 0.8 } : null]}
+            style={({ pressed }) => [
+              styles.searchCircleBtn,
+              searchOpen ? styles.searchCircleBtnActive : null,
+              pressed ? { opacity: 0.8 } : null,
+            ]}
             onPress={() => {
               hapticSelection();
               setSearchOpen((prev) => {
@@ -173,33 +177,20 @@ export default function ActivityTabScreen() {
             <Ionicons
               name={searchOpen ? 'close' : 'search-outline'}
               size={20}
-              color={theme.colors.forest}
+              color={searchOpen ? theme.colors.lime : theme.colors.forest}
             />
           </Pressable>
         }
       />
 
-      {searchOpen ? (
-        <FadeInView delay={0}>
-          <View style={styles.searchBarWrap}>
-            <Ionicons name="search-outline" size={17} color={theme.colors.textMuted} />
-            <TextInput
-              style={styles.searchInput}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Search plans, goals, or notes..."
-              placeholderTextColor={theme.colors.textMuted}
-              autoFocus
-              returnKeyType="search"
-            />
-            {searchQuery.length > 0 ? (
-              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
-              </Pressable>
-            ) : null}
-          </View>
-        </FadeInView>
-      ) : null}
+      <AnimatedSearchDrawer
+        visible={searchOpen}
+        value={searchQuery}
+        onChangeText={setSearchQuery}
+        placeholder="Search plans, goals, or notes..."
+        marginHorizontal={theme.spacing.lg}
+        bottomSpacing={theme.spacing.sm}
+      />
 
       <View style={styles.filterRow}>
         {(
@@ -331,24 +322,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  searchBarWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginHorizontal: theme.spacing.lg,
-    marginBottom: theme.spacing.sm,
-    paddingHorizontal: 14,
-    height: 44,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: theme.fonts.regular,
-    color: theme.colors.text,
+  searchCircleBtnActive: {
+    backgroundColor: theme.colors.forest,
   },
   filterRow: {
     flexDirection: 'row',
