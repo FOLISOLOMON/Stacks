@@ -17,7 +17,6 @@ import { AmountInput } from '../../components/AmountInput';
 import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
 import { AppButton } from '../../components/AppButton';
 import { FadeInView } from '../../components/FadeInView';
-import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { SuccessToast } from '../../components/SuccessToast';
 import {
@@ -483,8 +482,6 @@ export default function GoalDetailScreen() {
             </Pressable>
           </View>
         )}
-
-        <FooterNote />
       </ScrollView>
 
       <Modal

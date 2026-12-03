@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { AnimatedProgressBar } from '../../../components/AnimatedProgressBar';
 import { FadeInView } from '../../../components/FadeInView';
-import { FooterNote } from '../../../components/FooterNote';
 import { ScalePressable } from '../../../components/ScalePressable';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { getIncreasingPlanDetail, reverseContribution, type IncreasingPlanDetail } from '../../../db';
@@ -246,8 +245,6 @@ export default function PlanHistoryScreen() {
             })
           )}
         </View>
-
-        <FooterNote />
       </ScrollView>
     </View>
   );

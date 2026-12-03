@@ -10,7 +10,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listPlanSummaries, restorePlan, type PlanSummary } from '../../db';
 import { formatCurrency } from '../../domain';
@@ -137,8 +136,6 @@ export default function ArchivedPlansScreen() {
             );
           })
         )}
-
-        <FooterNote />
       </ScrollView>
     </View>
   );

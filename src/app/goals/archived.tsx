@@ -10,7 +10,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listGoals, restoreGoal, type GoalWithProgress } from '../../db';
 import { formatCurrency } from '../../domain';
@@ -130,8 +129,6 @@ export default function ArchivedGoalsScreen() {
             );
           })
         )}
-
-        <FooterNote />
       </ScrollView>
     </View>
   );

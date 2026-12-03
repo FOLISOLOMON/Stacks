@@ -13,7 +13,6 @@ import {
 import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
 import { AppButton } from '../../components/AppButton';
 import { FadeInView } from '../../components/FadeInView';
-import { FooterNote } from '../../components/FooterNote';
 import { ScalePressable } from '../../components/ScalePressable';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listGoals, type GoalWithProgress } from '../../db';
@@ -180,8 +179,6 @@ export default function GoalsTabScreen() {
             );
           })
         )}
-
-        <FooterNote />
       </ScrollView>
     </View>
   );

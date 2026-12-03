@@ -10,7 +10,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { FooterNote } from '../../../components/FooterNote';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { getCycleDetail, reverseContribution } from '../../../db';
 import {
@@ -238,8 +237,6 @@ export default function CycleDetailScreen() {
             })
           )}
         </View>
-
-        <FooterNote />
       </ScrollView>
     </View>
   );

@@ -13,7 +13,6 @@ import {
 import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
 import { AppButton } from '../../components/AppButton';
 import { FadeInView } from '../../components/FadeInView';
-import { FooterNote } from '../../components/FooterNote';
 import { ScalePressable } from '../../components/ScalePressable';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listPlanSummaries, type PlanSummary } from '../../db';
@@ -300,8 +299,6 @@ export default function PlansTabScreen() {
             );
           })
         )}
-
-        <FooterNote />
       </ScrollView>
     </View>
   );

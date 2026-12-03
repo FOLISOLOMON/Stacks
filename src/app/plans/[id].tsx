@@ -18,7 +18,6 @@ import { AmountInput } from '../../components/AmountInput';
 import { AppButton } from '../../components/AppButton';
 import { CycleCalendarCard } from '../../components/CycleCalendarCard';
 import { FadeInView } from '../../components/FadeInView';
-import { FooterNote } from '../../components/FooterNote';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { PremiumTimeModal } from '../../components/PremiumTimeModal';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -788,8 +787,6 @@ export default function PlanDetailScreen() {
               </Pressable>
             )}
           </View>
-
-          <FooterNote />
         </ScrollView>
 
         {/* Custom Amount Modal */}
@@ -1143,8 +1140,6 @@ export default function PlanDetailScreen() {
             </Pressable>
           </View>
         )}
-
-        <FooterNote />
       </ScrollView>
 
       {/* Edit Flexible Plan Modal */}

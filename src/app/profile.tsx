@@ -16,7 +16,6 @@ import {
 } from 'react-native';
 import { AppButton } from '../components/AppButton';
 import { FadeInView } from '../components/FadeInView';
-import { FooterNote } from '../components/FooterNote';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { getProfile, listGoals, listPlanSummaries, updateProfile } from '../db';
 import type { UserProfile } from '../domain';
@@ -285,8 +284,6 @@ export default function ProfileScreen() {
             </View>
           </View>
         </FadeInView>
-
-        <FooterNote />
       </ScrollView>
 
       {/* Edit Name Modal */}

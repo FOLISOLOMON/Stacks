@@ -16,7 +16,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AnimatedBottomSheet } from '../../components/AnimatedBottomSheet';
 import { FadeInView } from '../../components/FadeInView';
-import { FooterNote } from '../../components/FooterNote';
 import { ScalePressable } from '../../components/ScalePressable';
 import { hapticSelection } from '../../haptics';
 import {
@@ -591,8 +590,6 @@ export default function DashboardScreen() {
             </View>
           )}
         </FadeInView>
-
-        <FooterNote />
       </ScrollView>
 
       {/* Today's Reminders Sheet */}

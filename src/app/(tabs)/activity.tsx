@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { FadeInView } from '../../components/FadeInView';
-import { FooterNote } from '../../components/FooterNote';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { listRecentActivity } from '../../db';
 import { formatCurrency, type ActivityRecord } from '../../domain';
@@ -216,8 +215,6 @@ export default function ActivityTabScreen() {
             </View>
           </FadeInView>
         )}
-
-        <FooterNote />
       </ScrollView>
     </View>
   );
