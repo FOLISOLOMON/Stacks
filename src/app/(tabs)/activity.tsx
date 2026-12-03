@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -85,6 +86,7 @@ export default function ActivityTabScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchDropAnim] = useState(() => new Animated.Value(0));
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -182,6 +184,7 @@ export default function ActivityTabScreen() {
       <AnimatedSearchDrawer
         visible={searchOpen}
         active={searchActive}
+        dropAnim={searchDropAnim}
         value={searchQuery}
         onChangeText={setSearchQuery}
         onClose={() => {
@@ -194,9 +197,21 @@ export default function ActivityTabScreen() {
         originRightOffset={0}
         originDropOffset={49}
         marginHorizontal={theme.spacing.lg}
-        bottomSpacing={theme.spacing.sm}
       />
 
+      <Animated.View
+        style={{
+          flex: 1,
+          transform: [
+            {
+              translateY: searchDropAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, 56],
+              }),
+            },
+          ],
+        }}
+      >
       <View style={styles.filterRow}>
         {(
           [
@@ -310,6 +325,7 @@ export default function ActivityTabScreen() {
           ))
         )}
       </ScrollView>
+      </Animated.View>
     </View>
   );
 }

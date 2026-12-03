@@ -197,6 +197,7 @@ export default function DashboardScreen() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchActive, setSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchDropAnim] = useState(() => new Animated.Value(0));
   const [remindersModalOpen, setRemindersModalOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
 
@@ -531,6 +532,7 @@ export default function DashboardScreen() {
         <AnimatedSearchDrawer
           visible={searchOpen}
           active={searchActive}
+          dropAnim={searchDropAnim}
           value={searchQuery}
           onChangeText={setSearchQuery}
           onClose={handleCloseSearch}
@@ -538,8 +540,20 @@ export default function DashboardScreen() {
           placeholder="Search plans, goals, activity..."
           originRightOffset={48}
           originDropOffset={58}
-          bottomSpacing={14}
         />
+
+        <Animated.View
+          style={{
+            transform: [
+              {
+                translateY: searchDropAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0, 58],
+                }),
+              },
+            ],
+          }}
+        >
 
         {query.length > 0 ? (
           <View style={styles.searchResultsSection}>
@@ -1134,6 +1148,7 @@ export default function DashboardScreen() {
             </View>
           )}
         </FadeInView>
+        </Animated.View>
       </ScrollView>
 
       {/* Quick Deposit Modal */}
