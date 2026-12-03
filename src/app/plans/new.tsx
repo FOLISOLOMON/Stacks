@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
 import { AppButton } from '../../components/AppButton';
+import { NotificationPermissionModal } from '../../components/NotificationPermissionModal';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { PremiumTimeModal } from '../../components/PremiumTimeModal';
 import { ReminderScheduleSection } from '../../components/ReminderScheduleSection';
@@ -60,6 +61,7 @@ export default function NewPlanScreen() {
   );
   const [flexReminderDays, setFlexReminderDays] = useState<number[]>([]);
   const [flexReminderTime, setFlexReminderTime] = useState('09:00');
+  const [permModalOpen, setPermModalOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -112,10 +114,7 @@ export default function NewPlanScreen() {
     if (nextVal) {
       const granted = await ensureNotificationPermission();
       if (!granted) {
-        Alert.alert(
-          'Notifications Disabled',
-          'You can still save this plan, or enable notifications in your device settings to receive reminders.'
-        );
+        setPermModalOpen(true);
       }
     }
     setReminderEnabled(nextVal);
@@ -125,10 +124,7 @@ export default function NewPlanScreen() {
     if (nextVal) {
       const granted = await ensureNotificationPermission();
       if (!granted) {
-        Alert.alert(
-          'Notifications Disabled',
-          'You can still save this plan, or enable notifications in your device settings to receive reminders.'
-        );
+        setPermModalOpen(true);
       }
     }
     setFlexReminderEnabled(nextVal);
@@ -601,6 +597,12 @@ export default function NewPlanScreen() {
         />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <NotificationPermissionModal
+        visible={permModalOpen}
+        onClose={() => setPermModalOpen(false)}
+        contextLabel="plan"
+      />
     </View>
   );
 }

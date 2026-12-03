@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { AmountInput } from '../../components/AmountInput';
 import { AppButton } from '../../components/AppButton';
+import { NotificationPermissionModal } from '../../components/NotificationPermissionModal';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { ReminderScheduleSection } from '../../components/ReminderScheduleSection';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -62,6 +63,7 @@ export default function NewGoalScreen() {
   const [reminderFrequency, setReminderFrequency] = useState<ReminderFrequency>('weekly');
   const [reminderDays, setReminderDays] = useState<number[]>([]);
   const [reminderTime, setReminderTime] = useState('09:00');
+  const [permModalOpen, setPermModalOpen] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -84,10 +86,7 @@ export default function NewGoalScreen() {
     if (nextVal) {
       const granted = await ensureNotificationPermission();
       if (!granted) {
-        Alert.alert(
-          'Notifications Disabled',
-          'You can still save this goal, or enable notifications in your device settings to receive reminders.'
-        );
+        setPermModalOpen(true);
       }
     }
     setReminderEnabled(nextVal);
@@ -287,6 +286,12 @@ export default function NewGoalScreen() {
         />
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <NotificationPermissionModal
+        visible={permModalOpen}
+        onClose={() => setPermModalOpen(false)}
+        contextLabel="goal"
+      />
     </View>
   );
 }

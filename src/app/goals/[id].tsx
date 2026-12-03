@@ -19,6 +19,7 @@ import { AmountInput } from '../../components/AmountInput';
 import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
 import { AppButton } from '../../components/AppButton';
 import { FadeInView } from '../../components/FadeInView';
+import { NotificationPermissionModal } from '../../components/NotificationPermissionModal';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { ReminderScheduleSection } from '../../components/ReminderScheduleSection';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -82,6 +83,7 @@ export default function GoalDetailScreen() {
   const [editReminderFrequency, setEditReminderFrequency] = useState<ReminderFrequency>('weekly');
   const [editReminderDays, setEditReminderDays] = useState<number[]>([]);
   const [editReminderTime, setEditReminderTime] = useState('09:00');
+  const [permModalOpen, setPermModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastKey, setToastKey] = useState(0);
   const [heroScale] = useState(() => new Animated.Value(1));
@@ -716,7 +718,10 @@ export default function GoalDetailScreen() {
                 mode="goal"
                 enabled={editReminderEnabled}
                 onToggle={async (v) => {
-                  if (v) await ensureNotificationPermission();
+                  if (v) {
+                    const granted = await ensureNotificationPermission();
+                    if (!granted) setPermModalOpen(true);
+                  }
                   setEditReminderEnabled(v);
                 }}
                 frequency={editReminderFrequency}
@@ -765,6 +770,11 @@ export default function GoalDetailScreen() {
       </Modal>
 
       <SuccessToast message={toastMsg} triggerKey={toastKey} />
+      <NotificationPermissionModal
+        visible={permModalOpen}
+        onClose={() => setPermModalOpen(false)}
+        contextLabel="goal"
+      />
     </View>
   );
 }

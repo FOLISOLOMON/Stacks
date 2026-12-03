@@ -20,6 +20,7 @@ import { AmountInput } from '../../components/AmountInput';
 import { AppButton } from '../../components/AppButton';
 import { CycleCalendarCard } from '../../components/CycleCalendarCard';
 import { FadeInView } from '../../components/FadeInView';
+import { NotificationPermissionModal } from '../../components/NotificationPermissionModal';
 import { PremiumCalendarModal } from '../../components/PremiumCalendarModal';
 import { PremiumTimeModal } from '../../components/PremiumTimeModal';
 import { ReminderScheduleSection } from '../../components/ReminderScheduleSection';
@@ -97,6 +98,7 @@ export default function PlanDetailScreen() {
   >('weekly');
   const [editFlexReminderDays, setEditFlexReminderDays] = useState<number[]>([]);
   const [editFlexReminderTime, setEditFlexReminderTime] = useState('09:00');
+  const [permModalOpen, setPermModalOpen] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -955,7 +957,10 @@ export default function PlanDetailScreen() {
                   <Switch
                     value={editReminderEnabled}
                     onValueChange={async (v) => {
-                      if (v) await ensureNotificationPermission();
+                      if (v) {
+                        const granted = await ensureNotificationPermission();
+                        if (!granted) setPermModalOpen(true);
+                      }
                       setEditReminderEnabled(v);
                     }}
                     trackColor={{ false: theme.colors.border, true: theme.colors.emerald }}
@@ -1006,6 +1011,11 @@ export default function PlanDetailScreen() {
         </Modal>
 
         <SuccessToast message={toastMsg} triggerKey={toastKey} />
+        <NotificationPermissionModal
+          visible={permModalOpen}
+          onClose={() => setPermModalOpen(false)}
+          contextLabel="plan"
+        />
       </View>
     );
   }
@@ -1314,7 +1324,10 @@ export default function PlanDetailScreen() {
                 mode="flexible"
                 enabled={editFlexReminderEnabled}
                 onToggle={async (v) => {
-                  if (v) await ensureNotificationPermission();
+                  if (v) {
+                    const granted = await ensureNotificationPermission();
+                    if (!granted) setPermModalOpen(true);
+                  }
                   setEditFlexReminderEnabled(v);
                 }}
                 frequency={editFlexReminderFrequency}
@@ -1350,6 +1363,11 @@ export default function PlanDetailScreen() {
       </Modal>
 
       <SuccessToast message={toastMsg} triggerKey={toastKey} />
+      <NotificationPermissionModal
+        visible={permModalOpen}
+        onClose={() => setPermModalOpen(false)}
+        contextLabel="plan"
+      />
     </View>
   );
 }

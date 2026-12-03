@@ -19,6 +19,7 @@ import {
 import { exportBackupFile, pickAndParseBackupFile } from '../backup';
 import { AppButton } from '../components/AppButton';
 import { FadeInView } from '../components/FadeInView';
+import { NotificationPermissionModal } from '../components/NotificationPermissionModal';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { StackzLogoSvg } from '../components/StackzLogoSvg';
 import { SuccessToast } from '../components/SuccessToast';
@@ -52,6 +53,7 @@ export default function ProfileScreen() {
   const [saving, setSaving] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [permModalOpen, setPermModalOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastKey, setToastKey] = useState(0);
 
@@ -116,12 +118,9 @@ export default function ProfileScreen() {
     setRemindersGranted(granted);
     await rescheduleAllReminders();
     if (granted) {
-      Alert.alert('Reminders Synced', 'Your active savings reminders are up to date.');
+      showToast('Your active savings reminders are synced!');
     } else {
-      Alert.alert(
-        'Notifications Not Enabled',
-        'Enable notifications in your device settings to receive daily savings reminders.'
-      );
+      setPermModalOpen(true);
     }
   }
 
@@ -547,6 +546,11 @@ export default function ProfileScreen() {
       </Modal>
 
       <SuccessToast message={toastMsg} triggerKey={toastKey} />
+      <NotificationPermissionModal
+        visible={permModalOpen}
+        onClose={() => setPermModalOpen(false)}
+        contextLabel="savings"
+      />
     </View>
   );
 }
