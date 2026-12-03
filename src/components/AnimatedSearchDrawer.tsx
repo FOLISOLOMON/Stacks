@@ -85,16 +85,16 @@ export function AnimatedSearchDrawer({
     }
 
     inputRef.current?.blur();
-    const anim = Animated.stagger(95, [
+    const anim = Animated.stagger(150, [
       Animated.timing(expandAnim, {
         toValue: 0,
-        duration: 190,
-        easing: Easing.bezier(0.32, 0, 0.2, 1),
+        duration: 280,
+        easing: Easing.bezier(0.25, 0.1, 0.25, 1),
         useNativeDriver: true,
       }),
       Animated.timing(dropAnim, {
         toValue: 0,
-        duration: 240,
+        duration: 340,
         easing: Easing.bezier(0.22, 1, 0.36, 1),
         useNativeDriver: true,
       }),
