@@ -7,8 +7,9 @@ import {
 } from '@expo-google-fonts/plus-jakarta-sans';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
+import { LaunchSplashOverlay } from '../components/LaunchSplashOverlay';
 import { getDb, syncAllActivePlanCycles } from '../db';
 import { rescheduleAllReminders } from '../notifications';
 import { theme } from '../theme';
@@ -20,6 +21,7 @@ export default function RootLayout() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
   });
+  const [showLaunchSplash, setShowLaunchSplash] = useState(true);
 
   useEffect(() => {
     let mounted = true;
@@ -53,12 +55,12 @@ export default function RootLayout() {
   }, []);
 
   if (!fontsLoaded && !fontError) {
-    return <View style={{ flex: 1, backgroundColor: theme.colors.bg }} />;
+    return <View style={{ flex: 1, backgroundColor: theme.colors.forest }} />;
   }
 
   return (
-    <>
-      <StatusBar style="dark" />
+    <View style={{ flex: 1, backgroundColor: theme.colors.bg }}>
+      <StatusBar style={showLaunchSplash ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -76,6 +78,9 @@ export default function RootLayout() {
         <Stack.Screen name="goals/archived" />
         <Stack.Screen name="goals/[id]" />
       </Stack>
-    </>
+      {showLaunchSplash ? (
+        <LaunchSplashOverlay onFinish={() => setShowLaunchSplash(false)} />
+      ) : null}
+    </View>
   );
 }

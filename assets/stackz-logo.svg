@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 214" fill="none">
+  <defs>
+    <linearGradient id="stackzGrad" gradientUnits="userSpaceOnUse" x1="20" y1="200" x2="196" y2="16">
+      <stop offset="0%" stop-color="#2E6F56" />
+      <stop offset="50%" stop-color="#70C943" />
+      <stop offset="100%" stop-color="#B8F230" />
+    </linearGradient>
+  </defs>
+  <g stroke="url(#stackzGrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M 22 196 L 22 166 A 18 18 0 0 1 58 166 L 58 196" />
+    <path d="M 40 148 A 18 18 0 0 1 76 148 L 76 196" />
+    <path d="M 58 130 A 18 18 0 0 1 94 130 L 94 196" />
+    <path d="M 76 112 A 18 18 0 0 1 112 112 L 112 196" />
+    <path d="M 94 94 A 18 18 0 0 1 130 94 L 130 196" />
+    <path d="M 112 76 A 18 18 0 0 1 148 76 L 148 196 L 154 196 A 18 18 0 0 0 172 178 L 172 54" />
+    <path d="M 172 54 L 159 54 Q 151 54 155 47 L 168 23 Q 172 16 176 23 L 189 47 Q 193 54 185 54 Z" />
+  </g>
+</svg>
