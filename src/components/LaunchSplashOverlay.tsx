@@ -21,8 +21,6 @@ export function LaunchSplashOverlay({ onFinish }: LaunchSplashOverlayProps) {
     STACKZ_LOGO_PATHS.map(() => new Animated.Value(0))
   );
   const [logoScale] = useState(() => new Animated.Value(0.94));
-  const [glowOpacity] = useState(() => new Animated.Value(0));
-  const [glowScale] = useState(() => new Animated.Value(0.7));
   const [wordmarkOpacity] = useState(() => new Animated.Value(0));
   const [wordmarkY] = useState(() => new Animated.Value(12));
   const [taglineOpacity] = useState(() => new Animated.Value(0));
@@ -33,8 +31,8 @@ export function LaunchSplashOverlay({ onFinish }: LaunchSplashOverlayProps) {
     const archDrawAnims = pathAnims.slice(0, 5).map((anim, idx) =>
       Animated.timing(anim, {
         toValue: 1,
-        duration: 240,
-        delay: idx * 85,
+        duration: 280,
+        delay: idx * 105,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: false,
       })
@@ -42,93 +40,82 @@ export function LaunchSplashOverlay({ onFinish }: LaunchSplashOverlayProps) {
 
     const shaftDrawAnim = Animated.timing(pathAnims[5], {
       toValue: 1,
-      duration: 420,
-      delay: 425,
+      duration: 480,
+      delay: 525,
       easing: Easing.inOut(Easing.cubic),
       useNativeDriver: false,
     });
 
     const arrowheadDrawAnim = Animated.timing(pathAnims[6], {
       toValue: 1,
-      duration: 280,
-      delay: 810,
+      duration: 320,
+      delay: 960,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     });
 
     const hapticTimer = setTimeout(() => {
       hapticLight();
-    }, 1050);
+    }, 1450);
 
     const master = Animated.sequence([
+      Animated.delay(220),
       Animated.parallel([
         ...archDrawAnims,
         shaftDrawAnim,
         arrowheadDrawAnim,
         Animated.sequence([
-          Animated.delay(960),
+          Animated.delay(1140),
           Animated.parallel([
-            Animated.timing(glowOpacity, {
-              toValue: 1,
-              duration: 280,
-              easing: Easing.out(Easing.cubic),
-              useNativeDriver: true,
-            }),
-            Animated.spring(glowScale, {
-              toValue: 1,
-              speed: 18,
-              bounciness: 6,
-              useNativeDriver: true,
-            }),
             Animated.sequence([
               Animated.spring(logoScale, {
                 toValue: 1.04,
-                speed: 28,
+                speed: 26,
                 bounciness: 7,
                 useNativeDriver: true,
               }),
               Animated.spring(logoScale, {
                 toValue: 1,
-                speed: 22,
+                speed: 20,
                 bounciness: 5,
                 useNativeDriver: true,
               }),
             ]),
             Animated.timing(wordmarkOpacity, {
               toValue: 1,
-              duration: 280,
-              delay: 40,
+              duration: 320,
+              delay: 50,
               easing: Easing.out(Easing.cubic),
               useNativeDriver: true,
             }),
             Animated.timing(wordmarkY, {
               toValue: 0,
-              duration: 280,
-              delay: 40,
+              duration: 320,
+              delay: 50,
               easing: Easing.out(Easing.cubic),
               useNativeDriver: true,
             }),
             Animated.timing(taglineOpacity, {
               toValue: 1,
-              duration: 260,
-              delay: 170,
+              duration: 280,
+              delay: 230,
               easing: Easing.out(Easing.cubic),
               useNativeDriver: true,
             }),
           ]),
         ]),
       ]),
-      Animated.delay(450),
+      Animated.delay(850),
       Animated.parallel([
         Animated.timing(overlayOpacity, {
           toValue: 0,
-          duration: 320,
+          duration: 380,
           easing: Easing.in(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(overlayScale, {
           toValue: 1.04,
-          duration: 320,
+          duration: 380,
           easing: Easing.in(Easing.cubic),
           useNativeDriver: true,
         }),
@@ -147,8 +134,6 @@ export function LaunchSplashOverlay({ onFinish }: LaunchSplashOverlayProps) {
     };
   }, [
     pathAnims,
-    glowOpacity,
-    glowScale,
     logoScale,
     wordmarkOpacity,
     wordmarkY,
@@ -168,16 +153,6 @@ export function LaunchSplashOverlay({ onFinish }: LaunchSplashOverlayProps) {
       ]}
     >
       <View style={styles.centerStage}>
-        <Animated.View
-          style={[
-            styles.ambientGlow,
-            {
-              opacity: glowOpacity,
-              transform: [{ scale: glowScale }],
-            },
-          ]}
-        />
-
         <Animated.View style={{ transform: [{ scale: logoScale }] }}>
           <Svg width={152} height={152} viewBox={STACKZ_LOGO_VIEWBOX} fill="none">
             <Defs>
@@ -257,14 +232,6 @@ const styles = StyleSheet.create({
   centerStage: {
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  ambientGlow: {
-    position: 'absolute',
-    width: 196,
-    height: 196,
-    borderRadius: 98,
-    backgroundColor: 'rgba(184, 242, 48, 0.12)',
-    top: -18,
   },
   brandBlock: {
     alignItems: 'center',
