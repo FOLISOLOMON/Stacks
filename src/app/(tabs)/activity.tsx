@@ -83,6 +83,7 @@ export default function ActivityTabScreen() {
   const [items, setItems] = useState<ActivityRecord[]>([]);
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchActive, setSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -163,31 +164,35 @@ export default function ActivityTabScreen() {
           <Pressable
             style={({ pressed }) => [
               styles.searchCircleBtn,
-              searchOpen ? styles.searchCircleBtnActive : null,
+              searchActive ? { opacity: 0 } : null,
               pressed ? { opacity: 0.8 } : null,
             ]}
             onPress={() => {
               hapticSelection();
-              setSearchOpen((prev) => {
-                if (prev) setSearchQuery('');
-                return !prev;
-              });
+              setSearchActive(true);
+              setSearchOpen(true);
             }}
+            disabled={searchActive}
           >
-            <Ionicons
-              name={searchOpen ? 'close' : 'search-outline'}
-              size={20}
-              color={searchOpen ? theme.colors.lime : theme.colors.forest}
-            />
+            <Ionicons name="search-outline" size={20} color={theme.colors.forest} />
           </Pressable>
         }
       />
 
       <AnimatedSearchDrawer
         visible={searchOpen}
+        active={searchActive}
         value={searchQuery}
         onChangeText={setSearchQuery}
+        onClose={() => {
+          hapticSelection();
+          setSearchOpen(false);
+          setSearchQuery('');
+        }}
+        onCloseComplete={() => setSearchActive(false)}
         placeholder="Search plans, goals, or notes..."
+        originRightOffset={0}
+        originDropOffset={49}
         marginHorizontal={theme.spacing.lg}
         bottomSpacing={theme.spacing.sm}
       />
@@ -321,9 +326,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#EEF2EF',
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  searchCircleBtnActive: {
-    backgroundColor: theme.colors.forest,
   },
   filterRow: {
     flexDirection: 'row',

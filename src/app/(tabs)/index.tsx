@@ -195,6 +195,7 @@ export default function DashboardScreen() {
   const [weekSavedDates, setWeekSavedDates] = useState<string[]>([]);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchActive, setSearchActive] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [remindersModalOpen, setRemindersModalOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
@@ -383,14 +384,16 @@ export default function DashboardScreen() {
     ]).start();
   }
 
-  function handleToggleSearch() {
+  function handleOpenSearch() {
     hapticSelection();
-    if (searchOpen) {
-      setSearchOpen(false);
-      setSearchQuery('');
-    } else {
-      setSearchOpen(true);
-    }
+    setSearchActive(true);
+    setSearchOpen(true);
+  }
+
+  function handleCloseSearch() {
+    hapticSelection();
+    setSearchOpen(false);
+    setSearchQuery('');
   }
 
   async function handleQuickSave(item: PlanSummary) {
@@ -503,17 +506,14 @@ export default function DashboardScreen() {
             <Pressable
               style={({ pressed }) => [
                 styles.circleIconBtn,
-                searchOpen ? styles.circleIconBtnActive : null,
+                searchActive ? { opacity: 0 } : null,
                 pressed ? styles.pressed : null,
               ]}
-              onPress={handleToggleSearch}
+              onPress={handleOpenSearch}
+              disabled={searchActive}
               hitSlop={6}
             >
-              <Ionicons
-                name={searchOpen ? 'close' : 'search-outline'}
-                size={20}
-                color={searchOpen ? theme.colors.lime : theme.colors.forest}
-              />
+              <Ionicons name="search-outline" size={20} color={theme.colors.forest} />
             </Pressable>
 
             <Pressable
@@ -530,9 +530,14 @@ export default function DashboardScreen() {
         {/* Animated Drop-Down & Expand Search Drawer */}
         <AnimatedSearchDrawer
           visible={searchOpen}
+          active={searchActive}
           value={searchQuery}
           onChangeText={setSearchQuery}
+          onClose={handleCloseSearch}
+          onCloseComplete={() => setSearchActive(false)}
           placeholder="Search plans, goals, activity..."
+          originRightOffset={48}
+          originDropOffset={58}
           bottomSpacing={14}
         />
 
@@ -1424,9 +1429,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     position: 'relative',
-  },
-  circleIconBtnActive: {
-    backgroundColor: theme.colors.forest,
   },
   notifDot: {
     position: 'absolute',

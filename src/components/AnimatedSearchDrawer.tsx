@@ -12,21 +12,32 @@ import { theme } from '../theme';
 
 interface AnimatedSearchDrawerProps {
   visible: boolean;
+  active: boolean;
   value: string;
   onChangeText: (text: string) => void;
+  onClose: () => void;
+  onCloseComplete: () => void;
   placeholder?: string;
+  originRightOffset?: number;
+  originDropOffset?: number;
   marginHorizontal?: number;
   bottomSpacing?: number;
 }
 
-const COLLAPSED_SIZE = 46;
-const DRAWER_HEIGHT = 50;
+const BUTTON_SIZE = 40;
+const EXPANDED_HEIGHT = 46;
+const DRAWER_HEIGHT = 48;
 
 export function AnimatedSearchDrawer({
   visible,
+  active,
   value,
   onChangeText,
+  onClose,
+  onCloseComplete,
   placeholder = 'Search...',
+  originRightOffset = 0,
+  originDropOffset = 52,
   marginHorizontal = 0,
   bottomSpacing = 12,
 }: AnimatedSearchDrawerProps) {
@@ -34,19 +45,26 @@ export function AnimatedSearchDrawer({
   const [dropProgress] = useState(() => new Animated.Value(0));
   const [expandProgress] = useState(() => new Animated.Value(0));
   const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const hasOpenedRef = useRef(false);
+  const onCloseCompleteRef = useRef(onCloseComplete);
+
+  useEffect(() => {
+    onCloseCompleteRef.current = onCloseComplete;
+  }, [onCloseComplete]);
 
   useEffect(() => {
     if (visible) {
+      hasOpenedRef.current = true;
       const anim = Animated.sequence([
         Animated.timing(dropProgress, {
           toValue: 1,
-          duration: 190,
+          duration: 220,
           easing: Easing.out(Easing.cubic),
           useNativeDriver: false,
         }),
         Animated.spring(expandProgress, {
           toValue: 1,
-          tension: 72,
+          tension: 74,
           friction: 11,
           useNativeDriver: false,
         }),
@@ -61,22 +79,30 @@ export function AnimatedSearchDrawer({
       };
     }
 
+    if (!hasOpenedRef.current) {
+      return;
+    }
+
     inputRef.current?.blur();
     const anim = Animated.sequence([
       Animated.timing(expandProgress, {
         toValue: 0,
-        duration: 150,
+        duration: 165,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
       Animated.timing(dropProgress, {
         toValue: 0,
-        duration: 160,
+        duration: 200,
         easing: Easing.in(Easing.cubic),
         useNativeDriver: false,
       }),
     ]);
-    anim.start();
+    anim.start(({ finished }) => {
+      if (finished) {
+        onCloseCompleteRef.current();
+      }
+    });
     return () => {
       anim.stop();
     };
@@ -94,30 +120,52 @@ export function AnimatedSearchDrawer({
 
   const pillTranslateY = dropProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [-18, 0],
+    outputRange: [-originDropOffset, 0],
   });
 
-  const pillWidth =
-    containerWidth > COLLAPSED_SIZE
+  const pillHeight = dropProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [BUTTON_SIZE, EXPANDED_HEIGHT],
+  });
+
+  const pillBackground = dropProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['#EEF2EF', theme.colors.surface],
+  });
+
+  const pillBorderColor = dropProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['rgba(229,233,230,0)', theme.colors.border],
+  });
+
+  const pillRight =
+    originRightOffset > 0
       ? expandProgress.interpolate({
           inputRange: [0, 1],
-          outputRange: [COLLAPSED_SIZE, containerWidth],
+          outputRange: [originRightOffset, 0],
         })
-      : COLLAPSED_SIZE;
+      : 0;
+
+  const pillWidth =
+    containerWidth > BUTTON_SIZE
+      ? expandProgress.interpolate({
+          inputRange: [0, 1],
+          outputRange: [BUTTON_SIZE, containerWidth],
+        })
+      : BUTTON_SIZE;
 
   return (
     <View
       onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}
-      style={{ marginHorizontal }}
+      style={[styles.outerWrap, { marginHorizontal }]}
     >
       <Animated.View
-        pointerEvents={visible ? 'auto' : 'none'}
+        pointerEvents={active ? 'auto' : 'none'}
         style={[
           styles.drawerContainer,
           {
             height: drawerHeight,
             marginBottom: drawerMarginBottom,
-            opacity: dropProgress,
           },
         ]}
       >
@@ -126,12 +174,17 @@ export function AnimatedSearchDrawer({
             styles.pill,
             theme.shadows.card,
             {
+              right: pillRight,
               width: pillWidth,
+              height: pillHeight,
+              backgroundColor: pillBackground,
+              borderColor: pillBorderColor,
+              opacity: active ? 1 : 0,
               transform: [{ translateY: pillTranslateY }],
             },
           ]}
         >
-          <Ionicons name="search-outline" size={18} color={theme.colors.forest} />
+          <Ionicons name="search-outline" size={20} color={theme.colors.forest} />
           <Animated.View style={[styles.inputWrap, { opacity: expandProgress }]}>
             <TextInput
               ref={inputRef}
@@ -144,11 +197,21 @@ export function AnimatedSearchDrawer({
               returnKeyType="search"
             />
           </Animated.View>
-          {value.length > 0 && visible ? (
-            <Pressable onPress={() => onChangeText('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+          <Animated.View style={[styles.rightControls, { opacity: expandProgress }]}>
+            {value.length > 0 && visible ? (
+              <Pressable onPress={() => onChangeText('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
+              </Pressable>
+            ) : null}
+            <Pressable
+              style={({ pressed }) => [styles.closeBtn, pressed ? { opacity: 0.75 } : null]}
+              onPress={onClose}
+              hitSlop={6}
+              disabled={!visible}
+            >
+              <Ionicons name="close" size={16} color={theme.colors.forest} />
             </Pressable>
-          ) : null}
+          </Animated.View>
         </Animated.View>
       </Animated.View>
     </View>
@@ -156,28 +219,45 @@ export function AnimatedSearchDrawer({
 }
 
 const styles = StyleSheet.create({
+  outerWrap: {
+    zIndex: 10,
+  },
   drawerContainer: {
-    overflow: 'hidden',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
+    overflow: 'visible',
+    position: 'relative',
   },
   pill: {
-    height: COLLAPSED_SIZE,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.surface,
+    position: 'absolute',
+    top: 0,
+    borderRadius: 23,
     borderWidth: 1,
-    borderColor: theme.colors.border,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 13,
-    gap: 8,
+    paddingLeft: 9,
+    paddingRight: 9,
+    overflow: 'hidden',
   },
   inputWrap: {
     flex: 1,
+    marginLeft: 8,
   },
   input: {
     fontSize: 14,
     fontFamily: theme.fonts.regular,
     color: theme.colors.text,
+  },
+  rightControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginLeft: 6,
+  },
+  closeBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#EEF2EF',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
