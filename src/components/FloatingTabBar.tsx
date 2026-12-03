@@ -1,7 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { Tabs } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Dimensions,
+  Keyboard,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { hapticLight } from '../haptics';
 import { theme } from '../theme';
 
@@ -92,9 +101,32 @@ export function FloatingTabBar({
   insets,
 }: ExpoTabBarProps) {
   const bottomOffset = Math.max(insets.bottom, 12) + 8;
+  const { height: windowHeight } = useWindowDimensions();
+  const [baseHeight] = useState(() => Dimensions.get('window').height);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [barWidth, setBarWidth] = useState(0);
   const [indicatorX] = useState(() => new Animated.Value(0));
   const hasLaidOutRef = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const shrinkDelta =
+    Platform.OS === 'android' ? Math.max(0, baseHeight - windowHeight) : 0;
+  const keyboardOffset =
+    Platform.OS === 'android' ? Math.max(shrinkDelta, keyboardHeight) : 0;
+  const keyboardOpen = keyboardOffset > 80;
 
   useEffect(() => {
     if (barWidth <= 0 || state.routes.length === 0) return;
@@ -115,7 +147,16 @@ export function FloatingTabBar({
   }, [barWidth, state.index, state.routes.length, indicatorX]);
 
   return (
-    <View style={[styles.wrapper, { bottom: bottomOffset }]} pointerEvents="box-none">
+    <View
+      style={[
+        styles.wrapper,
+        {
+          bottom: bottomOffset - keyboardOffset,
+          opacity: keyboardOpen ? 0 : 1,
+        },
+      ]}
+      pointerEvents={keyboardOpen ? 'none' : 'box-none'}
+    >
       <View
         style={[styles.pillBar, theme.shadows.floating]}
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
