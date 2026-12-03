@@ -340,3 +340,15 @@ export async function reverseContribution(contributionId: string): Promise<void>
     });
   });
 }
+
+export async function listActiveContributionDatesSince(
+  sinceIso: string
+): Promise<string[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<{ recorded_at: string }>(
+    `SELECT recorded_at FROM contributions
+     WHERE deleted = 0 AND reversed = 0 AND reversed_of IS NULL AND recorded_at >= ?`,
+    [sinceIso]
+  );
+  return rows.map((row) => toDateString(new Date(row.recorded_at)));
+}

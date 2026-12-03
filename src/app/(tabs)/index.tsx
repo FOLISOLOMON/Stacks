@@ -6,6 +6,9 @@ import {
   Alert,
   Animated,
   Easing,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,29 +18,61 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AmountInput } from '../../components/AmountInput';
 import { AnimatedBottomSheet } from '../../components/AnimatedBottomSheet';
+import { AnimatedProgressBar } from '../../components/AnimatedProgressBar';
+import { AppButton } from '../../components/AppButton';
 import { FadeInView } from '../../components/FadeInView';
 import { ScalePressable } from '../../components/ScalePressable';
 import { SuccessToast } from '../../components/SuccessToast';
-import { hapticSelection, hapticSuccess } from '../../haptics';
 import {
   getProfile,
+  listActiveContributionDatesSince,
   listGoals,
   listPlanSummaries,
   listRecentActivity,
+  recordFlexibleContribution,
+  recordGoalContribution,
   recordToday,
   type GoalWithProgress,
   type PlanSummary,
 } from '../../db';
 import {
+  addDays,
   formatCurrency,
   formatDisplayDate,
+  parseCurrencyToPesewas,
+  pesewasToInputString,
   toDateString,
   type ActivityRecord,
   type UserProfile,
 } from '../../domain';
+import { hapticSelection, hapticSuccess } from '../../haptics';
 import { rescheduleAllReminders } from '../../notifications';
 import { theme } from '../../theme';
+
+type DepositTarget =
+  | { kind: 'flexible'; id: string; name: string; suggestedPesewas: number | null }
+  | { kind: 'goal'; id: string; name: string };
+
+const WEEKDAY_SHORT = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const QUICK_AMOUNTS_CEDI = [10, 20, 50, 100];
+
+function getWeekDates(todayStr: string): { label: string; dateStr: string; isToday: boolean }[] {
+  const [y, m, d] = todayStr.split('-').map(Number);
+  const utcDay = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const offsetFromMonday = (utcDay + 6) % 7;
+  const mondayStr = addDays(todayStr, -offsetFromMonday);
+
+  return WEEKDAY_SHORT.map((label, idx) => {
+    const dateStr = addDays(mondayStr, idx);
+    return {
+      label,
+      dateStr,
+      isToday: dateStr === todayStr,
+    };
+  });
+}
 
 function getActivityMeta(item: ActivityRecord): {
   icon: React.ComponentProps<typeof Ionicons>['name'];
@@ -91,6 +126,62 @@ function getActivityMeta(item: ActivityRecord): {
   };
 }
 
+function getStashPlanStatus(item: PlanSummary): {
+  label: string;
+  bg: string;
+  color: string;
+  pct: number;
+} {
+  const { plan, latestCycle, currentDayNumber, todayCompleted } = item;
+  const dur = latestCycle?.duration_days ?? 30;
+  const dayProg =
+    latestCycle?.status === 'completed'
+      ? dur
+      : currentDayNumber !== null
+      ? Math.min(dur, Math.max(0, currentDayNumber))
+      : 0;
+  const pct = Math.min(100, Math.round((dayProg / dur) * 100));
+
+  if (!latestCycle || latestCycle.status === 'completed') {
+    return {
+      label: 'Cycle Done',
+      bg: theme.colors.accentLight,
+      color: theme.colors.accent,
+      pct: 100,
+    };
+  }
+  if (plan.status === 'paused' || latestCycle.status === 'paused') {
+    return {
+      label: latestCycle.paused_at_day ? `Paused · D${latestCycle.paused_at_day}` : 'Paused',
+      bg: theme.colors.accentLight,
+      color: theme.colors.accent,
+      pct,
+    };
+  }
+  if (latestCycle.status === 'scheduled' || currentDayNumber === null) {
+    return {
+      label: 'Scheduled',
+      bg: theme.colors.surfaceMuted,
+      color: theme.colors.textSecondary,
+      pct: 0,
+    };
+  }
+  if (todayCompleted) {
+    return {
+      label: `Day ${currentDayNumber}/${dur} ✓`,
+      bg: theme.colors.successLight,
+      color: theme.colors.success,
+      pct,
+    };
+  }
+  return {
+    label: `Day ${currentDayNumber}/${dur}`,
+    bg: theme.colors.limeSoft,
+    color: theme.colors.forest,
+    pct,
+  };
+}
+
 export default function DashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -101,11 +192,19 @@ export default function DashboardScreen() {
   const [plans, setPlans] = useState<PlanSummary[]>([]);
   const [goals, setGoals] = useState<GoalWithProgress[]>([]);
   const [activity, setActivity] = useState<ActivityRecord[]>([]);
+  const [weekSavedDates, setWeekSavedDates] = useState<string[]>([]);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [remindersModalOpen, setRemindersModalOpen] = useState(false);
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);
+
+  // Quick Deposit modal state
+  const [depositOpen, setDepositOpen] = useState(false);
+  const [selectedDepositKey, setSelectedDepositKey] = useState<string | null>(null);
+  const [depositAmountText, setDepositAmountText] = useState('');
+  const [depositBusy, setDepositBusy] = useState(false);
+
   const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [toastKey, setToastKey] = useState(0);
@@ -137,16 +236,22 @@ export default function DashboardScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [profData, planData, goalData, activityData] = await Promise.all([
+      const todayStr = toDateString();
+      const week = getWeekDates(todayStr);
+      const sinceIso = addDays(week[0].dateStr, -1);
+
+      const [profData, planData, goalData, activityData, activeDates] = await Promise.all([
         getProfile(),
         listPlanSummaries(false),
         listGoals('active'),
         listRecentActivity(20),
+        listActiveContributionDatesSince(sinceIso),
       ]);
       setProfile(profData);
       setPlans(planData);
       setGoals(goalData);
       setActivity(activityData);
+      setWeekSavedDates(activeDates);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -188,10 +293,55 @@ export default function DashboardScreen() {
       ),
     [increasingPlans]
   );
-  const achievedGoalsCount = useMemo(
-    () => goals.filter((g) => g.progress.achieved).length,
-    [goals]
+  const attentionPlans = useMemo(
+    () =>
+      increasingPlans.filter(
+        (p) =>
+          p.latestCycle?.status === 'completed' ||
+          p.plan.status === 'paused' ||
+          p.latestCycle?.status === 'paused'
+      ),
+    [increasingPlans]
   );
+
+  const depositTargets = useMemo<DepositTarget[]>(() => {
+    const list: DepositTarget[] = flexiblePlans.map((p) => ({
+      kind: 'flexible',
+      id: p.plan.id,
+      name: p.plan.name,
+      suggestedPesewas: p.plan.suggested_amount,
+    }));
+    for (const g of goals) {
+      list.push({
+        kind: 'goal',
+        id: g.goal.id,
+        name: g.goal.name,
+      });
+    }
+    return list;
+  }, [flexiblePlans, goals]);
+
+  const activeDepositTarget = useMemo(() => {
+    if (depositTargets.length === 0) return null;
+    if (selectedDepositKey) {
+      const found = depositTargets.find((t) => `${t.kind}:${t.id}` === selectedDepositKey);
+      if (found) return found;
+    }
+    return depositTargets[0];
+  }, [depositTargets, selectedDepositKey]);
+
+  const todayStr = toDateString();
+  const todayFormatted = formatDisplayDate(todayStr);
+
+  const weekConsistency = useMemo(() => {
+    const savedSet = new Set(weekSavedDates);
+    const days = getWeekDates(todayStr).map((item) => ({
+      ...item,
+      saved: savedSet.has(item.dateStr),
+    }));
+    const savedCount = days.filter((d) => d.saved).length;
+    return { days, savedCount };
+  }, [weekSavedDates, todayStr]);
 
   const query = searchQuery.trim().toLowerCase();
   const filteredPlans = useMemo(
@@ -213,7 +363,25 @@ export default function DashboardScreen() {
       .slice(0, 8);
   }, [activity, query]);
 
-  const todayFormatted = formatDisplayDate(toDateString());
+  function triggerHeroCelebration(message: string) {
+    hapticSuccess();
+    setToastMsg(message);
+    setToastKey((k) => k + 1);
+    Animated.sequence([
+      Animated.spring(heroScale, {
+        toValue: 1.02,
+        speed: 32,
+        bounciness: 6,
+        useNativeDriver: true,
+      }),
+      Animated.spring(heroScale, {
+        toValue: 1,
+        speed: 24,
+        bounciness: 6,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }
 
   function handleToggleSearch() {
     hapticSelection();
@@ -239,30 +407,58 @@ export default function DashboardScreen() {
       } else {
         await rescheduleAllReminders();
         await load();
-        hapticSuccess();
-        setToastMsg(
+        triggerHeroCelebration(
           `+${formatCurrency(res.scheduledPesewas)} recorded for ${item.plan.name}!`
         );
-        setToastKey((k) => k + 1);
-        Animated.sequence([
-          Animated.spring(heroScale, {
-            toValue: 1.02,
-            speed: 32,
-            bounciness: 6,
-            useNativeDriver: true,
-          }),
-          Animated.spring(heroScale, {
-            toValue: 1,
-            speed: 24,
-            bounciness: 6,
-            useNativeDriver: true,
-          }),
-        ]).start();
       }
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Could not record savings.');
     } finally {
       setSavingPlanId(null);
+    }
+  }
+
+  function handleOpenQuickDeposit() {
+    hapticSelection();
+    if (depositTargets.length === 0) {
+      setQuickMenuOpen(true);
+      return;
+    }
+    const first = depositTargets[0];
+    setSelectedDepositKey(`${first.kind}:${first.id}`);
+    setDepositAmountText(
+      first.kind === 'flexible' && first.suggestedPesewas !== null
+        ? pesewasToInputString(first.suggestedPesewas)
+        : ''
+    );
+    setDepositOpen(true);
+  }
+
+  async function handleConfirmQuickDeposit() {
+    if (!activeDepositTarget || depositBusy) return;
+    const pesewas = parseCurrencyToPesewas(depositAmountText);
+    if (pesewas === null) {
+      Alert.alert('Invalid Amount', 'Enter a valid amount greater than GH₵0.');
+      return;
+    }
+
+    setDepositBusy(true);
+    try {
+      if (activeDepositTarget.kind === 'flexible') {
+        await recordFlexibleContribution(activeDepositTarget.id, pesewas);
+      } else {
+        await recordGoalContribution(activeDepositTarget.id, pesewas);
+      }
+      setDepositOpen(false);
+      setDepositAmountText('');
+      await load();
+      triggerHeroCelebration(
+        `+${formatCurrency(pesewas)} recorded to ${activeDepositTarget.name}!`
+      );
+    } catch (err) {
+      Alert.alert('Error', err instanceof Error ? err.message : 'Could not record deposit.');
+    } finally {
+      setDepositBusy(false);
     }
   }
 
@@ -286,7 +482,7 @@ export default function DashboardScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* Minimal Fintech Top Header (matches reference) */}
+        {/* Minimal Fintech Top Header */}
         <View style={styles.topHeader}>
           <Pressable
             style={({ pressed }) => [styles.profileTrigger, pressed ? styles.pressed : null]}
@@ -527,6 +723,80 @@ export default function DashboardScreen() {
                   </Text>
                 )}
 
+                {/* Smart Attention Nudges (Completed Cycle / Paused Plan) */}
+                {!loading && attentionPlans.length > 0 ? (
+                  <View style={styles.nudgeList}>
+                    {attentionPlans.slice(0, 2).map((item) => {
+                      const isCompleted = item.latestCycle?.status === 'completed';
+                      return (
+                        <Pressable
+                          key={item.plan.id}
+                          style={({ pressed }) => [
+                            styles.nudgeRow,
+                            pressed ? { opacity: 0.8 } : null,
+                          ]}
+                          onPress={() => router.push(`/plans/${item.plan.id}`)}
+                        >
+                          <Ionicons
+                            name={isCompleted ? 'trophy-outline' : 'pause-circle-outline'}
+                            size={15}
+                            color={theme.colors.lime}
+                          />
+                          <Text style={styles.nudgeText} numberOfLines={1}>
+                            {isCompleted
+                              ? `${item.plan.name} finished Cycle ${item.latestCycle?.cycle_number} — Start next →`
+                              : `${item.plan.name} is paused — Tap to resume →`}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
+
+                {/* 7-Day Consistency Strip */}
+                <View style={styles.weekSection}>
+                  <View style={styles.weekHeaderRow}>
+                    <Text style={styles.weekLabel}>This Week</Text>
+                    <Text style={styles.weekCount}>
+                      {weekConsistency.savedCount}/7 days active
+                    </Text>
+                  </View>
+                  <View style={styles.weekDotsRow}>
+                    {weekConsistency.days.map((d) => (
+                      <View key={d.dateStr} style={styles.weekDayCol}>
+                        <View
+                          style={[
+                            styles.weekDot,
+                            d.saved
+                              ? styles.weekDotSaved
+                              : d.isToday
+                              ? styles.weekDotToday
+                              : styles.weekDotIdle,
+                          ]}
+                        >
+                          {d.saved ? (
+                            <Ionicons name="checkmark" size={13} color={theme.colors.forest} />
+                          ) : d.isToday ? (
+                            <View style={styles.weekTodayInner} />
+                          ) : null}
+                        </View>
+                        <Text
+                          style={[
+                            styles.weekDayLabel,
+                            d.saved
+                              ? styles.weekDayLabelSaved
+                              : d.isToday
+                              ? styles.weekDayLabelToday
+                              : null,
+                          ]}
+                        >
+                          {d.label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
                 <View style={styles.heroFooterRow}>
                   <Pressable
                     style={styles.heroFooterLink}
@@ -549,61 +819,256 @@ export default function DashboardScreen() {
               </Animated.View>
             </FadeInView>
 
-            {/* Side-by-Side Bento KPI Cards (Independent counts, NO combined balance) */}
-            <FadeInView delay={60}>
-              <View style={styles.bentoRow}>
+            {/* Quick-Action Pill Strip */}
+            <FadeInView delay={50}>
+              <View style={styles.quickActionStrip}>
                 <ScalePressable
                   haptic="light"
-                  style={{ flex: 1 }}
-                  contentStyle={[styles.bentoCard, theme.shadows.card]}
-                  onPress={() => router.push('/plans')}
+                  scaleTo={0.95}
+                  style={{ flex: 1.25 }}
+                  contentStyle={[styles.quickActionPillPrimary, theme.shadows.card]}
+                  onPress={handleOpenQuickDeposit}
                 >
-                  <View style={styles.bentoHeader}>
-                    <Text style={styles.bentoLabel}>Active Plans</Text>
-                    <Ionicons
-                      name="ellipsis-horizontal"
-                      size={16}
-                      color={theme.colors.textMuted}
-                    />
-                  </View>
-                  <Text style={styles.bentoValue}>{plans.length}</Text>
-                  <View style={styles.bentoTrendRow}>
-                    <Ionicons name="trending-up" size={13} color={theme.colors.success} />
-                    <Text style={styles.bentoTrendText} numberOfLines={1}>
-                      {increasingPlans.length} Inc · {flexiblePlans.length} Flex
-                    </Text>
-                  </View>
+                  <Ionicons name="flash" size={15} color={theme.colors.lime} />
+                  <Text style={styles.quickActionPrimaryText} numberOfLines={1}>
+                    Quick Deposit
+                  </Text>
                 </ScalePressable>
 
                 <ScalePressable
                   haptic="light"
+                  scaleTo={0.95}
                   style={{ flex: 1 }}
-                  contentStyle={[styles.bentoCard, theme.shadows.card]}
-                  onPress={() => router.push('/goals')}
+                  contentStyle={[styles.quickActionPill, theme.shadows.card]}
+                  onPress={() => router.push('/plans/new')}
                 >
-                  <View style={styles.bentoHeader}>
-                    <Text style={styles.bentoLabel}>Active Goals</Text>
-                    <Ionicons
-                      name="ellipsis-horizontal"
-                      size={16}
-                      color={theme.colors.textMuted}
-                    />
-                  </View>
-                  <Text style={styles.bentoValue}>{goals.length}</Text>
-                  <View style={styles.bentoTrendRow}>
-                    <Ionicons name="flag" size={12} color={theme.colors.emerald} />
-                    <Text style={styles.bentoTrendText} numberOfLines={1}>
-                      {achievedGoalsCount} achieved · {goals.length - achievedGoalsCount} active
-                    </Text>
-                  </View>
+                  <Ionicons name="layers-outline" size={15} color={theme.colors.forest} />
+                  <Text style={styles.quickActionText} numberOfLines={1}>
+                    New Plan
+                  </Text>
+                </ScalePressable>
+
+                <ScalePressable
+                  haptic="light"
+                  scaleTo={0.95}
+                  style={{ flex: 1 }}
+                  contentStyle={[styles.quickActionPill, theme.shadows.card]}
+                  onPress={() => router.push('/goals/new')}
+                >
+                  <Ionicons name="flag-outline" size={15} color={theme.colors.emerald} />
+                  <Text style={styles.quickActionText} numberOfLines={1}>
+                    New Goal
+                  </Text>
                 </ScalePressable>
               </View>
+            </FadeInView>
+
+            {/* Your Stashes — Independent Progress Carousel */}
+            <FadeInView delay={95}>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.sectionTitleGroup}>
+                  <Text style={styles.sectionTitle}>Your Stashes</Text>
+                  <View style={styles.countSummaryPill}>
+                    <Text style={styles.countSummaryText}>
+                      {plans.length}P · {goals.length}G
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  style={styles.seeAllBtn}
+                  onPress={() => router.push('/plans')}
+                  hitSlop={8}
+                >
+                  <Text style={styles.seeAllText}>All plans</Text>
+                  <Ionicons name="chevron-forward" size={14} color={theme.colors.emerald} />
+                </Pressable>
+              </View>
+
+              {loading ? null : plans.length === 0 && goals.length === 0 ? (
+                <View style={[styles.emptyCard, theme.shadows.card, { marginBottom: theme.spacing.lg }]}>
+                  <View style={styles.emptyIconCircle}>
+                    <Ionicons name="layers-outline" size={22} color={theme.colors.forest} />
+                  </View>
+                  <Text style={styles.emptyCardTitle}>No active plans or goals yet</Text>
+                  <Text style={styles.emptyCardText}>
+                    Start an Increasing daily challenge, a Flexible routine, or a Goal above.
+                  </Text>
+                </View>
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.stashScrollContent}
+                  style={styles.stashScroll}
+                >
+                  {plans.map((item) => {
+                    if (item.plan.type === 'increasing') {
+                      const st = getStashPlanStatus(item);
+                      return (
+                        <ScalePressable
+                          key={`plan-${item.plan.id}`}
+                          haptic="light"
+                          contentStyle={[styles.stashCard, theme.shadows.card]}
+                          onPress={() => router.push(`/plans/${item.plan.id}`)}
+                        >
+                          <View style={styles.stashTopRow}>
+                            <View style={styles.stashIconCircle}>
+                              <Ionicons name="trending-up" size={16} color={theme.colors.forest} />
+                            </View>
+                            <View style={[styles.stashPill, { backgroundColor: st.bg }]}>
+                              <Text style={[styles.stashPillText, { color: st.color }]} numberOfLines={1}>
+                                {st.label}
+                              </Text>
+                            </View>
+                          </View>
+
+                          <Text style={styles.stashTitle} numberOfLines={1}>
+                            {item.plan.name}
+                          </Text>
+                          <Text style={styles.stashAmount}>
+                            {formatCurrency(item.cycleTotalPesewas)}
+                          </Text>
+
+                          <AnimatedProgressBar
+                            progress={st.pct}
+                            height={6}
+                            fillColor={theme.colors.lime}
+                            trackColor={theme.colors.surfaceMuted}
+                            style={{ marginVertical: 10 }}
+                          />
+
+                          <Text style={styles.stashFooter} numberOfLines={1}>
+                            Lifetime {formatCurrency(item.lifetimeTotalPesewas)}
+                          </Text>
+                        </ScalePressable>
+                      );
+                    }
+
+                    return (
+                      <ScalePressable
+                        key={`plan-${item.plan.id}`}
+                        haptic="light"
+                        contentStyle={[styles.stashCard, theme.shadows.card]}
+                        onPress={() => router.push(`/plans/${item.plan.id}`)}
+                      >
+                        <View style={styles.stashTopRow}>
+                          <View
+                            style={[
+                              styles.stashIconCircle,
+                              { backgroundColor: theme.colors.surfaceMuted },
+                            ]}
+                          >
+                            <Ionicons name="wallet-outline" size={16} color={theme.colors.emerald} />
+                          </View>
+                          <View
+                            style={[
+                              styles.stashPill,
+                              { backgroundColor: theme.colors.surfaceMuted },
+                            ]}
+                          >
+                            <Text
+                              style={[styles.stashPillText, { color: theme.colors.textSecondary }]}
+                            >
+                              Flexible
+                            </Text>
+                          </View>
+                        </View>
+
+                        <Text style={styles.stashTitle} numberOfLines={1}>
+                          {item.plan.name}
+                        </Text>
+                        <Text style={styles.stashAmount}>
+                          {formatCurrency(item.lifetimeTotalPesewas)}
+                        </Text>
+
+                        <View style={styles.stashFlexSpacer} />
+
+                        <Text style={styles.stashFooter} numberOfLines={1}>
+                          {item.plan.suggested_amount !== null
+                            ? `Guide ${formatCurrency(item.plan.suggested_amount)}`
+                            : 'Unrestricted · Anytime'}
+                        </Text>
+                      </ScalePressable>
+                    );
+                  })}
+
+                  {goals.map(({ goal, progress }) => (
+                    <ScalePressable
+                      key={`goal-${goal.id}`}
+                      haptic="light"
+                      contentStyle={[styles.stashCard, theme.shadows.card]}
+                      onPress={() => router.push(`/goals/${goal.id}`)}
+                    >
+                      <View style={styles.stashTopRow}>
+                        <View
+                          style={[
+                            styles.stashIconCircle,
+                            {
+                              backgroundColor: progress.achieved
+                                ? theme.colors.successLight
+                                : theme.colors.limeSoft,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name={progress.achieved ? 'checkmark-done' : 'flag'}
+                            size={15}
+                            color={progress.achieved ? theme.colors.success : theme.colors.forest}
+                          />
+                        </View>
+                        <View
+                          style={[
+                            styles.stashPill,
+                            {
+                              backgroundColor: progress.achieved
+                                ? theme.colors.successLight
+                                : theme.colors.limeSoft,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.stashPillText,
+                              {
+                                color: progress.achieved
+                                  ? theme.colors.success
+                                  : theme.colors.forest,
+                              },
+                            ]}
+                          >
+                            {progress.achieved ? `Achieved · ${progress.percent}%` : `${progress.percent}%`}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Text style={styles.stashTitle} numberOfLines={1}>
+                        {goal.name}
+                      </Text>
+                      <Text style={styles.stashAmount}>
+                        {formatCurrency(progress.recordedPesewas)}
+                      </Text>
+
+                      <AnimatedProgressBar
+                        progress={progress.percent}
+                        height={6}
+                        fillColor={progress.achieved ? theme.colors.success : theme.colors.lime}
+                        trackColor={theme.colors.surfaceMuted}
+                        style={{ marginVertical: 10 }}
+                      />
+
+                      <Text style={styles.stashFooter} numberOfLines={1}>
+                        Target {formatCurrency(progress.targetPesewas)}
+                      </Text>
+                    </ScalePressable>
+                  ))}
+                </ScrollView>
+              )}
             </FadeInView>
           </>
         )}
 
         {/* Recent Activity Section */}
-        <FadeInView delay={120}>
+        <FadeInView delay={140}>
           <View style={styles.activityHeader}>
             <Text style={styles.sectionTitle}>Recent Activity</Text>
             <Pressable
@@ -678,6 +1143,119 @@ export default function DashboardScreen() {
           )}
         </FadeInView>
       </ScrollView>
+
+      {/* Quick Deposit Modal */}
+      <Modal
+        visible={depositOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDepositOpen(false)}
+      >
+        <KeyboardAvoidingView
+          style={styles.depositOverlay}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        >
+          <View style={[styles.depositCard, theme.shadows.floating]}>
+            <View style={styles.depositHeader}>
+              <Text style={styles.depositTitle}>Quick Deposit</Text>
+              <Pressable
+                style={styles.depositCloseBtn}
+                onPress={() => setDepositOpen(false)}
+                hitSlop={8}
+              >
+                <Ionicons name="close" size={18} color={theme.colors.textSecondary} />
+              </Pressable>
+            </View>
+            <Text style={styles.depositSub}>
+              Record straight to an active Flexible plan or Goal.
+            </Text>
+
+            <Text style={styles.depositLabel}>Select Destination</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.targetChipRow}
+              style={{ marginBottom: 14 }}
+            >
+              {depositTargets.map((target) => {
+                const key = `${target.kind}:${target.id}`;
+                const active =
+                  activeDepositTarget &&
+                  `${activeDepositTarget.kind}:${activeDepositTarget.id}` === key;
+                return (
+                  <Pressable
+                    key={key}
+                    style={[styles.targetChip, active ? styles.targetChipActive : null]}
+                    onPress={() => {
+                      hapticSelection();
+                      setSelectedDepositKey(key);
+                      if (target.kind === 'flexible' && target.suggestedPesewas !== null) {
+                        setDepositAmountText(pesewasToInputString(target.suggestedPesewas));
+                      }
+                    }}
+                  >
+                    <Ionicons
+                      name={target.kind === 'flexible' ? 'wallet-outline' : 'flag-outline'}
+                      size={14}
+                      color={active ? theme.colors.lime : theme.colors.forest}
+                    />
+                    <Text
+                      style={[
+                        styles.targetChipText,
+                        active ? styles.targetChipTextActive : null,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {target.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <Text style={styles.depositLabel}>Quick Amounts</Text>
+            <View style={styles.quickAmtRow}>
+              {QUICK_AMOUNTS_CEDI.map((amt) => (
+                <Pressable
+                  key={amt}
+                  style={styles.quickAmtChip}
+                  onPress={() => {
+                    hapticSelection();
+                    setDepositAmountText(String(amt));
+                  }}
+                >
+                  <Text style={styles.quickAmtText}>+GH₵{amt}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <AmountInput
+              label="Amount"
+              value={depositAmountText}
+              onChangeText={setDepositAmountText}
+              placeholder="0"
+            />
+
+            <View style={styles.depositBtnRow}>
+              <AppButton
+                label="Cancel"
+                variant="outline"
+                size="md"
+                onPress={() => setDepositOpen(false)}
+                style={{ flex: 1 }}
+              />
+              <AppButton
+                label={depositBusy ? 'Recording...' : 'Record Deposit'}
+                variant="primary"
+                size="md"
+                onPress={handleConfirmQuickDeposit}
+                disabled={depositBusy}
+                style={{ flex: 1.3 }}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
 
       {/* Today's Reminders Sheet */}
       <AnimatedBottomSheet
@@ -932,7 +1510,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.forest,
     borderRadius: 26,
     padding: 18,
-    marginBottom: theme.spacing.md,
+    marginBottom: 12,
   },
   heroTopRow: {
     flexDirection: 'row',
@@ -1027,6 +1605,95 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: theme.fonts.medium,
   },
+  nudgeList: {
+    marginTop: 10,
+    gap: 6,
+  },
+  nudgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(184, 242, 48, 0.12)',
+    borderRadius: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+  },
+  nudgeText: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontFamily: theme.fonts.medium,
+  },
+  weekSection: {
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.1)',
+  },
+  weekHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 9,
+  },
+  weekLabel: {
+    color: 'rgba(255,255,255,0.72)',
+    fontSize: 11.5,
+    fontFamily: theme.fonts.medium,
+  },
+  weekCount: {
+    color: theme.colors.lime,
+    fontSize: 11.5,
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
+  },
+  weekDotsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  weekDayCol: {
+    alignItems: 'center',
+    gap: 4,
+    flex: 1,
+  },
+  weekDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  weekDotSaved: {
+    backgroundColor: theme.colors.lime,
+  },
+  weekDotToday: {
+    backgroundColor: theme.colors.forestMid,
+    borderWidth: 1.5,
+    borderColor: theme.colors.lime,
+  },
+  weekDotIdle: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  weekTodayInner: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: theme.colors.lime,
+  },
+  weekDayLabel: {
+    fontSize: 10.5,
+    fontFamily: theme.fonts.regular,
+    color: 'rgba(255,255,255,0.52)',
+  },
+  weekDayLabelSaved: {
+    fontFamily: theme.fonts.medium,
+    color: '#FFFFFF',
+  },
+  weekDayLabelToday: {
+    fontFamily: theme.fonts.semibold,
+    color: theme.colors.lime,
+  },
   heroFooterRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1057,60 +1724,142 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.medium,
     color: theme.colors.forest,
   },
-  bentoRow: {
+  quickActionStrip: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 8,
     marginBottom: theme.spacing.lg,
   },
-  bentoCard: {
-    flex: 1,
+  quickActionPillPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.forest,
+    borderRadius: theme.radius.full,
+    height: 42,
+    paddingHorizontal: 12,
+  },
+  quickActionPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontFamily: theme.fonts.semibold,
+  },
+  quickActionPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
     backgroundColor: theme.colors.surface,
-    borderRadius: 22,
-    padding: 15,
     borderWidth: 1,
     borderColor: theme.colors.border,
+    borderRadius: theme.radius.full,
+    height: 42,
+    paddingHorizontal: 10,
   },
-  bentoHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  bentoLabel: {
-    fontSize: 12.5,
-    fontFamily: theme.fonts.regular,
-    color: theme.colors.textSecondary,
-  },
-  bentoValue: {
-    fontSize: 28,
-    fontFamily: theme.fonts.bold,
-    fontVariant: ['tabular-nums'],
+  quickActionText: {
     color: theme.colors.text,
-    letterSpacing: -0.7,
-    marginBottom: 6,
+    fontSize: 12.5,
+    fontFamily: theme.fonts.medium,
   },
-  bentoTrendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  bentoTrendText: {
-    fontSize: 11,
-    fontFamily: theme.fonts.regular,
-    color: theme.colors.textSecondary,
-    flexShrink: 1,
-  },
-  activityHeader: {
+  sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 10,
+  },
+  sectionTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   sectionTitle: {
     fontSize: 15,
     fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
     letterSpacing: -0.25,
+  },
+  countSummaryPill: {
+    backgroundColor: theme.colors.surfaceMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: theme.radius.full,
+  },
+  countSummaryText: {
+    fontSize: 11,
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
+    color: theme.colors.textSecondary,
+  },
+  stashScroll: {
+    marginHorizontal: -theme.spacing.lg,
+    marginBottom: theme.spacing.lg,
+  },
+  stashScrollContent: {
+    paddingHorizontal: theme.spacing.lg,
+    gap: 12,
+  },
+  stashCard: {
+    width: 214,
+    backgroundColor: theme.colors.surface,
+    borderRadius: 22,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  stashTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  stashIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.limeSoft,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stashPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: theme.radius.full,
+    maxWidth: 132,
+  },
+  stashPillText: {
+    fontSize: 11,
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
+  },
+  stashTitle: {
+    fontSize: 14.5,
+    fontFamily: theme.fonts.semibold,
+    color: theme.colors.text,
+    letterSpacing: -0.2,
+    marginBottom: 4,
+  },
+  stashAmount: {
+    fontSize: 21,
+    fontFamily: theme.fonts.bold,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.5,
+    color: theme.colors.forest,
+  },
+  stashFlexSpacer: {
+    height: 26,
+  },
+  stashFooter: {
+    fontSize: 11.5,
+    fontFamily: theme.fonts.regular,
+    fontVariant: ['tabular-nums'],
+    color: theme.colors.textMuted,
+  },
+  activityHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
   },
   seeAllBtn: {
     flexDirection: 'row',
@@ -1210,6 +1959,95 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
+  },
+  depositOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(13,43,29,0.48)',
+    justifyContent: 'center',
+    padding: theme.spacing.lg,
+  },
+  depositCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: 26,
+    padding: 20,
+  },
+  depositHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  depositTitle: {
+    fontSize: 18.5,
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.3,
+    color: theme.colors.text,
+  },
+  depositCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: theme.colors.surfaceMuted,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  depositSub: {
+    fontSize: 13,
+    fontFamily: theme.fonts.regular,
+    color: theme.colors.textSecondary,
+    marginBottom: 14,
+  },
+  depositLabel: {
+    fontSize: 12.5,
+    fontFamily: theme.fonts.medium,
+    color: theme.colors.textSecondary,
+    marginBottom: 8,
+  },
+  targetChipRow: {
+    gap: 8,
+  },
+  targetChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radius.full,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    maxWidth: 180,
+  },
+  targetChipActive: {
+    backgroundColor: theme.colors.forest,
+  },
+  targetChipText: {
+    fontSize: 13,
+    fontFamily: theme.fonts.medium,
+    color: theme.colors.forest,
+  },
+  targetChipTextActive: {
+    color: '#FFFFFF',
+  },
+  quickAmtRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  quickAmtChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: theme.colors.limeSoft,
+  },
+  quickAmtText: {
+    fontSize: 12.5,
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
+    color: theme.colors.forest,
+  },
+  depositBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
   sheetContainer: {
     paddingHorizontal: theme.spacing.lg,
