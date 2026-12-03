@@ -391,13 +391,13 @@ const styles = StyleSheet.create({
   },
   headerTitleLabel: {
     fontSize: 11.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textMuted,
     marginBottom: 2,
   },
   monthTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
     letterSpacing: -0.3,
   },
@@ -425,7 +425,7 @@ const styles = StyleSheet.create({
   },
   weekText: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
   },
   grid: {
@@ -468,24 +468,25 @@ const styles = StyleSheet.create({
   },
   dayText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
     color: '#1F2937',
   },
   dayTextAdjacent: {
     color: '#D1D5DB',
-    fontWeight: '500',
+    fontFamily: theme.fonts.regular,
   },
   dayTextSpan: {
     color: theme.colors.forest,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
   },
   dayTextOutlined: {
     color: theme.colors.forest,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
   },
   dayTextSelected: {
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
   },
   metaBar: {
     flexDirection: 'row',
@@ -502,12 +503,12 @@ const styles = StyleSheet.create({
   },
   summaryDate: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
   },
   summarySub: {
     fontSize: 11.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.emerald,
     marginTop: 1,
   },
@@ -526,7 +527,7 @@ const styles = StyleSheet.create({
   },
   quickPillText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
   },
   quickPillTextActive: {

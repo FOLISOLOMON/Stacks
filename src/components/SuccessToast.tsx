@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   text: {
     color: '#FFFFFF',
     fontSize: 13.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     flexShrink: 1,
   },
 });

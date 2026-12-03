@@ -248,7 +248,7 @@ const styles = StyleSheet.create({
   },
   filterText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
   },
   filterTextActive: {
@@ -291,17 +291,19 @@ const styles = StyleSheet.create({
   },
   refName: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
   },
   message: {
     fontSize: 12.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     lineHeight: 17,
     marginTop: 2,
   },
   time: {
     fontSize: 11,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginTop: 3,
   },
@@ -310,11 +312,12 @@ const styles = StyleSheet.create({
   },
   tagText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   amountText: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
     marginTop: 2,
   },
@@ -338,12 +341,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
     marginBottom: 6,
   },
   emptyText: {
     fontSize: 13.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     textAlign: 'center',
   },

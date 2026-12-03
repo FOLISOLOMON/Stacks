@@ -438,12 +438,14 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
   },
   pctBadge: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.forest,
     backgroundColor: theme.colors.limeSoft,
     paddingHorizontal: 10,
@@ -471,7 +473,8 @@ const styles = StyleSheet.create({
   },
   monthTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.2,
     color: theme.colors.text,
   },
   navGroup: {
@@ -497,7 +500,7 @@ const styles = StyleSheet.create({
   },
   weekText: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
   },
   grid: {
@@ -543,27 +546,28 @@ const styles = StyleSheet.create({
   },
   dayText: {
     fontSize: 13.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
     color: '#1F2937',
   },
   dayTextOutside: {
     color: '#D1D5DB',
-    fontWeight: '500',
+    fontFamily: theme.fonts.regular,
   },
   dayTextDone: {
     color: theme.colors.forest,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
   },
   dayTextMissed: {
     color: '#9CA3AF',
   },
   dayTextToday: {
     color: theme.colors.forest,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
   },
   dayTextSelected: {
     color: '#FFFFFF',
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
   },
   doneDot: {
     position: 'absolute',
@@ -586,12 +590,13 @@ const styles = StyleSheet.create({
   },
   selectedTitle: {
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
   },
   selectedAmount: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
     marginTop: 1,
   },
@@ -602,7 +607,7 @@ const styles = StyleSheet.create({
   },
   statusPillText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   legendRow: {
     flexDirection: 'row',
@@ -622,12 +627,13 @@ const styles = StyleSheet.create({
   },
   legendLabel: {
     fontSize: 11.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
   },
   gridNote: {
     marginTop: 8,
     fontSize: 11.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     lineHeight: 16,
   },

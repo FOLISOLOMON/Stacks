@@ -154,12 +154,14 @@ const styles = StyleSheet.create({
   introTitle: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     marginBottom: 2,
   },
   introText: {
     color: 'rgba(255,255,255,0.75)',
     fontSize: 12.5,
+    fontFamily: theme.fonts.regular,
     lineHeight: 17,
   },
   formCard: {
@@ -175,7 +177,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
     marginBottom: 8,
   },
@@ -191,7 +193,7 @@ const styles = StyleSheet.create({
   softInput: {
     flex: 1,
     fontSize: 15.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.text,
   },
 });

@@ -1212,6 +1212,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 15,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
   },
   headerIconBtn: {
@@ -1251,24 +1252,25 @@ const styles = StyleSheet.create({
   heroStatusText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   heroMetaRight: {
     color: 'rgba(255,255,255,0.68)',
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
   },
   heroOverline: {
     color: 'rgba(255,255,255,0.72)',
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
     marginBottom: 4,
   },
   heroAmount: {
     color: '#FFFFFF',
-    fontSize: 38,
-    fontWeight: '800',
-    letterSpacing: -0.8,
+    fontSize: 36,
+    fontFamily: theme.fonts.bold,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -1.0,
   },
   customAmountLink: {
     marginTop: 12,
@@ -1278,7 +1280,7 @@ const styles = StyleSheet.create({
   customAmountLinkText: {
     color: 'rgba(255,255,255,0.8)',
     fontSize: 13.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
   },
   bannerCard: {
     backgroundColor: theme.colors.surface,
@@ -1296,11 +1298,13 @@ const styles = StyleSheet.create({
   },
   bannerTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
   },
   bannerText: {
     fontSize: 13.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     lineHeight: 19,
     marginBottom: 12,
@@ -1327,13 +1331,14 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginBottom: 4,
   },
   totalValue: {
     fontSize: 15.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   card: {
@@ -1346,7 +1351,8 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
     marginBottom: 8,
   },
@@ -1384,12 +1390,12 @@ const styles = StyleSheet.create({
   },
   actionRowText: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
   },
   label: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
     marginBottom: 6,
   },
@@ -1399,11 +1405,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 52,
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.text,
   },
   emptyHistory: {
     fontSize: 14,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
   },
   historyRow: {
@@ -1423,7 +1430,8 @@ const styles = StyleSheet.create({
   },
   historyAmount: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   reversedText: {
@@ -1432,6 +1440,7 @@ const styles = StyleSheet.create({
   },
   historyMeta: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginTop: 2,
   },
@@ -1443,7 +1452,7 @@ const styles = StyleSheet.create({
   },
   reverseBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.danger,
   },
   modalOverlay: {
@@ -1463,12 +1472,14 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 19,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.3,
     color: theme.colors.text,
     marginBottom: 6,
   },
   modalSubtitle: {
     fontSize: 13.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     lineHeight: 19,
     marginBottom: theme.spacing.md,
@@ -1489,6 +1500,7 @@ const styles = StyleSheet.create({
   noticeText: {
     flex: 1,
     fontSize: 12.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     lineHeight: 17,
   },
@@ -1510,12 +1522,12 @@ const styles = StyleSheet.create({
   },
   pickerBtnText: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.text,
   },
   pickerAction: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.emerald,
   },
 });

@@ -261,6 +261,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
   },
   heroCard: {
@@ -271,12 +272,13 @@ const styles = StyleSheet.create({
   },
   heroOverline: {
     fontSize: 13.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: '#FFFFFF',
     marginBottom: 4,
   },
   heroMeta: {
     fontSize: 12.5,
+    fontFamily: theme.fonts.regular,
     color: 'rgba(255,255,255,0.7)',
   },
   totalsRow: {
@@ -289,12 +291,15 @@ const styles = StyleSheet.create({
   },
   totalLabel: {
     fontSize: 11.5,
+    fontFamily: theme.fonts.regular,
     color: 'rgba(255,255,255,0.68)',
     marginBottom: 2,
   },
   totalValue: {
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: theme.fonts.bold,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -0.5,
     color: '#FFFFFF',
   },
   card: {
@@ -307,7 +312,8 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
     marginBottom: 10,
   },
@@ -320,12 +326,13 @@ const styles = StyleSheet.create({
   },
   dayLabel: {
     fontSize: 14,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   dayStatus: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   recordRow: {
     flexDirection: 'row',
@@ -344,7 +351,8 @@ const styles = StyleSheet.create({
   },
   recordAmount: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   reversedText: {
@@ -353,6 +361,7 @@ const styles = StyleSheet.create({
   },
   recordMeta: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginTop: 2,
   },
@@ -364,7 +373,7 @@ const styles = StyleSheet.create({
   },
   reverseBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.danger,
   },
 });

@@ -283,7 +283,8 @@ const styles = StyleSheet.create({
   },
   chartTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
   },
   barGroup: {
@@ -296,12 +297,13 @@ const styles = StyleSheet.create({
   },
   barLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
   },
   barAmount: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.accent,
   },
   barTrack: {
@@ -317,9 +319,9 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 14.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
     marginBottom: theme.spacing.sm,
   },
   cycleCard: {
@@ -341,7 +343,8 @@ const styles = StyleSheet.create({
   },
   cycleTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
   },
   badge: {
@@ -351,10 +354,11 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   cycleSub: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     marginBottom: 10,
   },
@@ -365,7 +369,8 @@ const styles = StyleSheet.create({
   },
   cycleTotal: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   inspectRow: {
@@ -375,7 +380,7 @@ const styles = StyleSheet.create({
   },
   inspectLink: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.emerald,
   },
   recordsCard: {
@@ -387,6 +392,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
   },
   recordRow: {
@@ -406,7 +412,8 @@ const styles = StyleSheet.create({
   },
   recordAmount: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   reversedText: {
@@ -415,6 +422,7 @@ const styles = StyleSheet.create({
   },
   recordMeta: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginTop: 2,
   },
@@ -426,7 +434,7 @@ const styles = StyleSheet.create({
   },
   reverseBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.danger,
   },
 });

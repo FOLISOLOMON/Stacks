@@ -44,10 +44,10 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
     marginBottom: 8,
-    letterSpacing: 0.2,
+    letterSpacing: 0,
   },
   inputRow: {
     flexDirection: 'row',
@@ -71,27 +71,29 @@ const styles = StyleSheet.create({
     marginRight: 10,
   },
   prefix: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13.5,
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.forest,
   },
   input: {
     flex: 1,
     fontSize: 17,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
     paddingVertical: 0,
   },
   helper: {
     marginTop: 6,
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     lineHeight: 16,
   },
   error: {
     marginTop: 6,
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.danger,
   },
 });

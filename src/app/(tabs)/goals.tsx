@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   },
   archivedPillText: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.forest,
   },
   addCircleBtn: {
@@ -255,7 +255,8 @@ const styles = StyleSheet.create({
   goalName: {
     flex: 1,
     fontSize: 16.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
   },
   badge: {
@@ -271,7 +272,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   badgeTextActive: {
     color: theme.colors.forest,
@@ -296,12 +297,14 @@ const styles = StyleSheet.create({
   },
   metricLabel: {
     fontSize: 11.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginBottom: 2,
   },
   metricValue: {
     fontSize: 14.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   emptyBox: {
@@ -324,12 +327,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.3,
     color: theme.colors.text,
     marginBottom: 6,
   },
   emptyText: {
     fontSize: 13.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,

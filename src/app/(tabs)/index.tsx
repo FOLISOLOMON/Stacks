@@ -741,7 +741,7 @@ const styles = StyleSheet.create({
   avatarText: {
     color: theme.colors.lime,
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     letterSpacing: 0.4,
   },
   greetingCol: {
@@ -749,15 +749,15 @@ const styles = StyleSheet.create({
   },
   greetingsLabel: {
     fontSize: 12,
-    fontWeight: '500',
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     lineHeight: 15,
   },
   profileName: {
     fontSize: 16.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.forest,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
     lineHeight: 21,
   },
   headerIconsRow: {
@@ -806,6 +806,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 13.5,
+    fontFamily: theme.fonts.medium,
     color: theme.colors.text,
   },
   searchResultsSection: {
@@ -832,11 +833,12 @@ const styles = StyleSheet.create({
   },
   searchRowTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
   },
   searchRowSub: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     marginTop: 2,
   },
@@ -866,23 +868,23 @@ const styles = StyleSheet.create({
   heroBadgeText: {
     color: '#FFFFFF',
     fontSize: 12.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   heroDate: {
     color: 'rgba(255,255,255,0.62)',
     fontSize: 11.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
   },
   heroHeadline: {
     fontSize: 19,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: '#FFFFFF',
-    lineHeight: 25,
-    letterSpacing: -0.2,
+    lineHeight: 26,
+    letterSpacing: -0.3,
   },
   heroHighlight: {
     color: theme.colors.lime,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
   },
   heroQuickList: {
     marginTop: 12,
@@ -900,11 +902,12 @@ const styles = StyleSheet.create({
   heroQuickName: {
     color: '#FFFFFF',
     fontSize: 13.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
   },
   heroQuickMeta: {
     color: 'rgba(255,255,255,0.65)',
     fontSize: 11.5,
+    fontFamily: theme.fonts.regular,
     marginTop: 1,
   },
   heroQuickAmountPill: {
@@ -919,7 +922,8 @@ const styles = StyleSheet.create({
   heroQuickAmountText: {
     color: theme.colors.forest,
     fontSize: 12.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
   },
   heroFooterRow: {
     flexDirection: 'row',
@@ -935,7 +939,7 @@ const styles = StyleSheet.create({
   heroFooterText: {
     color: 'rgba(255,255,255,0.78)',
     fontSize: 12.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
   },
   heroNewPill: {
     flexDirection: 'row',
@@ -948,7 +952,7 @@ const styles = StyleSheet.create({
   },
   heroNewPillText: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.forest,
   },
   bentoRow: {
@@ -972,14 +976,15 @@ const styles = StyleSheet.create({
   },
   bentoLabel: {
     fontSize: 12.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
   },
   bentoValue: {
     fontSize: 28,
-    fontWeight: '800',
+    fontFamily: theme.fonts.bold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
-    letterSpacing: -0.6,
+    letterSpacing: -0.7,
     marginBottom: 6,
   },
   bentoTrendRow: {
@@ -989,7 +994,7 @@ const styles = StyleSheet.create({
   },
   bentoTrendText: {
     fontSize: 11,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     flexShrink: 1,
   },
@@ -1001,9 +1006,9 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
   },
   seeAllBtn: {
     flexDirection: 'row',
@@ -1012,7 +1017,7 @@ const styles = StyleSheet.create({
   },
   seeAllText: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.emerald,
   },
   txCard: {
@@ -1045,11 +1050,12 @@ const styles = StyleSheet.create({
   },
   txTitle: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
   },
   txSub: {
     fontSize: 11.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginTop: 2,
   },
@@ -1058,16 +1064,18 @@ const styles = StyleSheet.create({
   },
   txTag: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   txAmount: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
     marginTop: 2,
   },
   txDate: {
     fontSize: 11,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginTop: 2,
   },
@@ -1090,12 +1098,13 @@ const styles = StyleSheet.create({
   },
   emptyCardTitle: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
     marginBottom: 4,
   },
   emptyCardText: {
     fontSize: 12.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     textAlign: 'center',
     lineHeight: 18,
@@ -1122,12 +1131,14 @@ const styles = StyleSheet.create({
   },
   quickSheetTitle: {
     fontSize: 17.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.3,
     color: theme.colors.text,
     marginBottom: 4,
   },
   quickSheetSub: {
     fontSize: 12.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     marginBottom: 14,
   },
@@ -1149,11 +1160,12 @@ const styles = StyleSheet.create({
   },
   quickOptionTitle: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
   },
   quickOptionDesc: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     marginTop: 2,
   },
@@ -1168,7 +1180,7 @@ const styles = StyleSheet.create({
   },
   allCaughtUpText: {
     fontSize: 13.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.success,
   },
   manageRemindersBtn: {
@@ -1177,7 +1189,7 @@ const styles = StyleSheet.create({
   },
   manageRemindersText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.emerald,
   },
 });

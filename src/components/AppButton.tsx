@@ -156,8 +156,8 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.dangerLight,
   },
   label: {
-    fontWeight: '800',
-    letterSpacing: -0.1,
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.15,
   },
   pressed: {
     opacity: 0.9,

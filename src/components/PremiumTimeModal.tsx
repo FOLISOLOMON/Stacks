@@ -288,15 +288,16 @@ const styles = StyleSheet.create({
   },
   headerLabel: {
     fontSize: 11.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textMuted,
     marginBottom: 2,
   },
   headerTime: {
     fontSize: 24,
-    fontWeight: '800',
+    fontFamily: theme.fonts.bold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.forest,
-    letterSpacing: -0.4,
+    letterSpacing: -0.6,
   },
   closeBtn: {
     width: 34,
@@ -308,7 +309,7 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
     marginBottom: 8,
   },
@@ -331,11 +332,12 @@ const styles = StyleSheet.create({
   },
   presetText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
   },
   presetTextActive: {
     color: theme.colors.forest,
+    fontFamily: theme.fonts.semibold,
   },
   stepperRow: {
     flexDirection: 'row',
@@ -352,7 +354,7 @@ const styles = StyleSheet.create({
   },
   stepperLabel: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textMuted,
     marginBottom: 2,
   },
@@ -374,12 +376,13 @@ const styles = StyleSheet.create({
   },
   stepValueText: {
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: theme.fonts.bold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.lime,
   },
   colon: {
     fontSize: 26,
-    fontWeight: '800',
+    fontFamily: theme.fonts.bold,
     color: theme.colors.forest,
     marginTop: 18,
   },
@@ -401,7 +404,7 @@ const styles = StyleSheet.create({
   },
   periodText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.textSecondary,
   },
   periodTextActive: {

@@ -550,6 +550,7 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 15,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
   },
   heroCard: {
@@ -580,19 +581,20 @@ const styles = StyleSheet.create({
   heroBadgeText: {
     color: '#FFFFFF',
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
   },
   heroOverline: {
     color: 'rgba(255,255,255,0.72)',
     fontSize: 13,
-    fontWeight: '600',
+    fontFamily: theme.fonts.regular,
     marginBottom: 4,
   },
   heroAmount: {
     color: '#FFFFFF',
-    fontSize: 38,
-    fontWeight: '800',
-    letterSpacing: -0.8,
+    fontSize: 36,
+    fontFamily: theme.fonts.bold,
+    fontVariant: ['tabular-nums'],
+    letterSpacing: -1.0,
     marginBottom: 16,
   },
   heroTrack: {
@@ -614,12 +616,14 @@ const styles = StyleSheet.create({
   heroStatLabel: {
     color: 'rgba(255,255,255,0.68)',
     fontSize: 11.5,
+    fontFamily: theme.fonts.regular,
     marginBottom: 2,
   },
   heroStatValue: {
     color: '#FFFFFF',
     fontSize: 15.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
   },
   card: {
     backgroundColor: theme.colors.surface,
@@ -631,13 +635,14 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
     marginBottom: 12,
   },
   label: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
     marginBottom: 6,
   },
@@ -647,11 +652,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 52,
     fontSize: 15,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.text,
   },
   emptyHistory: {
     fontSize: 14,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
   },
   historyRow: {
@@ -671,7 +677,8 @@ const styles = StyleSheet.create({
   },
   historyAmount: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   reversedText: {
@@ -680,6 +687,7 @@ const styles = StyleSheet.create({
   },
   historyMeta: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginTop: 2,
   },
@@ -691,7 +699,7 @@ const styles = StyleSheet.create({
   },
   reverseBtnText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.danger,
   },
   actionsCard: {
@@ -728,7 +736,7 @@ const styles = StyleSheet.create({
   },
   actionRowText: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
   },
   modalOverlay: {
@@ -744,7 +752,8 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 19,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.3,
     color: theme.colors.text,
     marginBottom: theme.spacing.md,
   },

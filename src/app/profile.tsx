@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
   },
   avatarLargeText: {
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.lime,
   },
   editNamePill: {
@@ -386,12 +386,13 @@ const styles = StyleSheet.create({
   },
   editNameText: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.forest,
   },
   displayName: {
     fontSize: 22,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.35,
     color: '#FFFFFF',
     marginBottom: 8,
   },
@@ -407,14 +408,14 @@ const styles = StyleSheet.create({
   },
   currencyText: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: '#FFFFFF',
   },
   sectionTitle: {
     fontSize: 14.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
-    letterSpacing: -0.2,
+    letterSpacing: -0.25,
     marginBottom: 8,
   },
   card: {
@@ -456,11 +457,12 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontSize: 14.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
   },
   rowSub: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
     marginTop: 2,
   },
@@ -477,7 +479,8 @@ const styles = StyleSheet.create({
   },
   countText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.textSecondary,
   },
   refreshBtn: {
@@ -488,7 +491,7 @@ const styles = StyleSheet.create({
   },
   refreshBtnText: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.forest,
   },
   modalOverlay: {
@@ -504,12 +507,14 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.3,
     color: theme.colors.text,
     marginBottom: 4,
   },
   modalSub: {
     fontSize: 13,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     marginBottom: 14,
   },
@@ -519,7 +524,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     height: 52,
     fontSize: 15.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.text,
   },
   modalBtnRow: {

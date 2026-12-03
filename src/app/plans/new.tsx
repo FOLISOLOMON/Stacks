@@ -583,17 +583,19 @@ const styles = StyleSheet.create({
   introTitle: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     marginBottom: 2,
   },
   introText: {
     color: 'rgba(255,255,255,0.75)',
     fontSize: 12.5,
+    fontFamily: theme.fonts.regular,
     lineHeight: 17,
   },
   sectionLabel: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
     marginBottom: 8,
   },
@@ -616,7 +618,7 @@ const styles = StyleSheet.create({
   },
   typeTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.text,
     marginBottom: 2,
   },
@@ -625,6 +627,7 @@ const styles = StyleSheet.create({
   },
   typeDesc: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
   },
   formCard: {
@@ -640,7 +643,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
     marginBottom: 8,
   },
@@ -658,7 +661,7 @@ const styles = StyleSheet.create({
   softInput: {
     flex: 1,
     fontSize: 15.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.text,
   },
   inputError: {
@@ -668,23 +671,24 @@ const styles = StyleSheet.create({
   helperText: {
     marginTop: 5,
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
   },
   errorText: {
     marginTop: 5,
     fontSize: 12,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.danger,
   },
   pickerButtonText: {
     flex: 1,
     fontSize: 15.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.text,
   },
   pickerAction: {
     fontSize: 13.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.emerald,
   },
   reminderBox: {
@@ -707,7 +711,7 @@ const styles = StyleSheet.create({
   },
   timeLabel: {
     fontSize: 13.5,
-    fontWeight: '600',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textSecondary,
   },
   timePill: {
@@ -721,7 +725,8 @@ const styles = StyleSheet.create({
   },
   timePillText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.forest,
   },
   previewBox: {
@@ -740,12 +745,14 @@ const styles = StyleSheet.create({
   },
   previewTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.2,
     color: theme.colors.text,
   },
   previewTotal: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.emerald,
   },
   previewGrid: {
@@ -761,11 +768,13 @@ const styles = StyleSheet.create({
   },
   previewDay: {
     fontSize: 11,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textMuted,
   },
   previewAmount: {
     fontSize: 13,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   priorBox: {
@@ -781,11 +790,12 @@ const styles = StyleSheet.create({
   },
   priorTitle: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
     color: theme.colors.forest,
   },
   priorSub: {
     fontSize: 12,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     marginTop: 2,
     lineHeight: 16,
@@ -805,7 +815,7 @@ const styles = StyleSheet.create({
   },
   priorActionText: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.forest,
   },
   priorGrid: {
@@ -829,7 +839,7 @@ const styles = StyleSheet.create({
   },
   priorChipDay: {
     fontSize: 10.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textMuted,
   },
   priorChipDayActive: {
@@ -837,7 +847,8 @@ const styles = StyleSheet.create({
   },
   priorChipAmt: {
     fontSize: 12,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.text,
   },
   priorChipAmtActive: {
@@ -846,7 +857,8 @@ const styles = StyleSheet.create({
   priorTotalText: {
     marginTop: 10,
     fontSize: 12.5,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.emerald,
   },
 });

@@ -170,7 +170,8 @@ const styles = StyleSheet.create({
   goalName: {
     flex: 1,
     fontSize: 16,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
   },
   badge: {
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
   },
   badgeText: {
     fontSize: 11,
-    fontWeight: '700',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.textMuted,
   },
   cardBottom: {
@@ -192,7 +193,8 @@ const styles = StyleSheet.create({
   },
   meta: {
     fontSize: 14,
-    fontWeight: '700',
+    fontFamily: theme.fonts.semibold,
+    fontVariant: ['tabular-nums'],
     color: theme.colors.textSecondary,
   },
   restoreBtn: {
@@ -206,7 +208,7 @@ const styles = StyleSheet.create({
   },
   restoreBtnText: {
     fontSize: 12.5,
-    fontWeight: '800',
+    fontFamily: theme.fonts.medium,
     color: theme.colors.forest,
   },
   emptyBox: {
@@ -229,12 +231,14 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontFamily: theme.fonts.semibold,
+    letterSpacing: -0.25,
     color: theme.colors.text,
     marginBottom: 6,
   },
   emptyText: {
     fontSize: 13.5,
+    fontFamily: theme.fonts.regular,
     color: theme.colors.textSecondary,
     textAlign: 'center',
   },
