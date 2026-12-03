@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EASE_IN_OUT_SMOOTH, EASE_OUT_SILK, MOTION_DURATIONS } from '../motion';
 import { theme } from '../theme';
 
 interface SuccessToastProps {
@@ -26,35 +27,35 @@ export function SuccessToast({ message, triggerKey }: SuccessToastProps) {
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 180,
-          easing: Easing.out(Easing.cubic),
+          duration: MOTION_DURATIONS.toastIn,
+          easing: EASE_OUT_SILK,
           useNativeDriver: true,
         }),
-        Animated.spring(translateY, {
+        Animated.timing(translateY, {
           toValue: 0,
-          speed: 22,
-          bounciness: 7,
+          duration: MOTION_DURATIONS.toastIn,
+          easing: EASE_OUT_SILK,
           useNativeDriver: true,
         }),
-        Animated.spring(scale, {
+        Animated.timing(scale, {
           toValue: 1,
-          speed: 22,
-          bounciness: 7,
+          duration: MOTION_DURATIONS.toastIn,
+          easing: EASE_OUT_SILK,
           useNativeDriver: true,
         }),
       ]),
-      Animated.delay(1750),
+      Animated.delay(1800),
       Animated.parallel([
         Animated.timing(opacity, {
           toValue: 0,
-          duration: 220,
-          easing: Easing.in(Easing.cubic),
+          duration: MOTION_DURATIONS.toastOut,
+          easing: EASE_IN_OUT_SMOOTH,
           useNativeDriver: true,
         }),
         Animated.timing(translateY, {
           toValue: -24,
-          duration: 220,
-          easing: Easing.in(Easing.cubic),
+          duration: MOTION_DURATIONS.toastOut,
+          easing: EASE_IN_OUT_SMOOTH,
           useNativeDriver: true,
         }),
       ]),

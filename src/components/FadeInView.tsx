@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, type StyleProp, type ViewStyle } from 'react-native';
+import { EASE_OUT_SILK, MOTION_DURATIONS } from '../motion';
 
 interface FadeInViewProps {
   children: React.ReactNode;
@@ -12,7 +13,7 @@ interface FadeInViewProps {
 export function FadeInView({
   children,
   delay = 0,
-  duration = 280,
+  duration = MOTION_DURATIONS.fadeIn,
   distance = 12,
   style,
 }: FadeInViewProps) {
@@ -25,14 +26,14 @@ export function FadeInView({
         toValue: 1,
         duration,
         delay,
-        easing: Easing.out(Easing.cubic),
+        easing: EASE_OUT_SILK,
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
         toValue: 0,
         duration,
         delay,
-        easing: Easing.out(Easing.cubic),
+        easing: EASE_OUT_SILK,
         useNativeDriver: true,
       }),
     ]);

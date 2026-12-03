@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { hapticLight } from '../haptics';
+import { EASE_IN_OUT_SMOOTH, EASE_OUT_SILK, MOTION_DURATIONS } from '../motion';
 import { theme } from '../theme';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -48,12 +49,16 @@ function TabBarItem({
   useEffect(() => {
     if (isFocused) {
       iconScale.setValue(0.86);
-      Animated.spring(iconScale, {
+      const anim = Animated.timing(iconScale, {
         toValue: 1,
-        tension: 180,
-        friction: 8,
+        duration: 240,
+        easing: EASE_OUT_SILK,
         useNativeDriver: true,
-      }).start();
+      });
+      anim.start();
+      return () => {
+        anim.stop();
+      };
     }
   }, [isFocused, iconScale]);
 
@@ -65,18 +70,18 @@ function TabBarItem({
       onPress={onPress}
       onLongPress={onLongPress}
       onPressIn={() => {
-        Animated.spring(iconScale, {
-          toValue: 0.86,
-          speed: 40,
-          bounciness: 4,
+        Animated.timing(iconScale, {
+          toValue: 0.88,
+          duration: MOTION_DURATIONS.pressIn,
+          easing: EASE_IN_OUT_SMOOTH,
           useNativeDriver: true,
         }).start();
       }}
       onPressOut={() => {
-        Animated.spring(iconScale, {
+        Animated.timing(iconScale, {
           toValue: 1,
-          speed: 24,
-          bounciness: 8,
+          duration: 220,
+          easing: EASE_OUT_SILK,
           useNativeDriver: true,
         }).start();
       }}
@@ -106,6 +111,7 @@ export function FloatingTabBar({
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [barWidth, setBarWidth] = useState(0);
   const [indicatorX] = useState(() => new Animated.Value(0));
+  const [indicatorScaleX] = useState(() => new Animated.Value(1));
   const hasLaidOutRef = useRef(false);
 
   useEffect(() => {
@@ -135,16 +141,38 @@ export function FloatingTabBar({
 
     if (!hasLaidOutRef.current) {
       indicatorX.setValue(targetX);
+      indicatorScaleX.setValue(1);
       hasLaidOutRef.current = true;
-    } else {
-      Animated.spring(indicatorX, {
-        toValue: targetX,
-        tension: 120,
-        friction: 14,
-        useNativeDriver: true,
-      }).start();
+      return;
     }
-  }, [barWidth, state.index, state.routes.length, indicatorX]);
+
+    const anim = Animated.parallel([
+      Animated.timing(indicatorX, {
+        toValue: targetX,
+        duration: MOTION_DURATIONS.tabSlide,
+        easing: EASE_OUT_SILK,
+        useNativeDriver: true,
+      }),
+      Animated.sequence([
+        Animated.timing(indicatorScaleX, {
+          toValue: 1.14,
+          duration: 130,
+          easing: EASE_IN_OUT_SMOOTH,
+          useNativeDriver: true,
+        }),
+        Animated.timing(indicatorScaleX, {
+          toValue: 1,
+          duration: 190,
+          easing: EASE_OUT_SILK,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]);
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [barWidth, state.index, state.routes.length, indicatorX, indicatorScaleX]);
 
   return (
     <View
@@ -166,7 +194,7 @@ export function FloatingTabBar({
             pointerEvents="none"
             style={[
               styles.activeIndicator,
-              { transform: [{ translateX: indicatorX }] },
+              { transform: [{ translateX: indicatorX }, { scaleX: indicatorScaleX }] },
             ]}
           />
         ) : null}

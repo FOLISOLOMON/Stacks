@@ -7,6 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { hapticLight, hapticSelection } from '../haptics';
+import { EASE_IN_OUT_SMOOTH, EASE_OUT_SILK, MOTION_DURATIONS } from '../motion';
 
 interface ScalePressableProps {
   children: React.ReactNode;
@@ -41,19 +42,19 @@ export function ScalePressable({
 
   function handlePressIn() {
     if (disabled) return;
-    Animated.spring(scale, {
+    Animated.timing(scale, {
       toValue: scaleTo,
-      speed: 42,
-      bounciness: 3,
+      duration: MOTION_DURATIONS.pressIn,
+      easing: EASE_IN_OUT_SMOOTH,
       useNativeDriver: true,
     }).start();
   }
 
   function handlePressOut() {
-    Animated.spring(scale, {
+    Animated.timing(scale, {
       toValue: 1,
-      speed: 28,
-      bounciness: 6,
+      duration: MOTION_DURATIONS.pressOut,
+      easing: EASE_OUT_SILK,
       useNativeDriver: true,
     }).start();
   }

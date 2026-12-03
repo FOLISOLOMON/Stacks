@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { EASE_OUT_SILK, MOTION_DURATIONS } from '../motion';
 import { theme } from '../theme';
 
 interface AnimatedProgressBarProps {
@@ -18,7 +19,7 @@ export function AnimatedProgressBar({
   trackColor = theme.colors.surfaceMuted,
   fillColor = theme.colors.lime,
   delay = 80,
-  duration = 520,
+  duration = MOTION_DURATIONS.progressFill,
   style,
 }: AnimatedProgressBarProps) {
   const [anim] = useState(() => new Animated.Value(0));
@@ -29,7 +30,7 @@ export function AnimatedProgressBar({
       toValue: clamped,
       duration,
       delay,
-      easing: Easing.out(Easing.cubic),
+      easing: EASE_OUT_SILK,
       useNativeDriver: false,
     });
     timing.start();

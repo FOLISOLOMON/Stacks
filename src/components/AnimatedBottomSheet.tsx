@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  Easing,
   Modal,
   Pressable,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { EASE_IN_OUT_SMOOTH, EASE_OUT_SILK, MOTION_DURATIONS } from '../motion';
 
 interface AnimatedBottomSheetProps {
   visible: boolean;
@@ -29,20 +29,21 @@ function AnimatedBottomSheetInner({
   sheetStyle,
 }: AnimatedBottomSheetProps) {
   const [backdropOpacity] = useState(() => new Animated.Value(0));
-  const [translateY] = useState(() => new Animated.Value(72));
+  const [translateY] = useState(() => new Animated.Value(84));
+  const closingRef = useRef(false);
 
   useEffect(() => {
     const anim = Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 1,
-        duration: 180,
-        easing: Easing.out(Easing.cubic),
+        duration: 260,
+        easing: EASE_OUT_SILK,
         useNativeDriver: true,
       }),
-      Animated.spring(translateY, {
+      Animated.timing(translateY, {
         toValue: 0,
-        damping: 22,
-        stiffness: 240,
+        duration: MOTION_DURATIONS.sheetOpen,
+        easing: EASE_OUT_SILK,
         useNativeDriver: true,
       }),
     ]);
@@ -52,11 +53,32 @@ function AnimatedBottomSheetInner({
     };
   }, [backdropOpacity, translateY]);
 
+  function handleClose() {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    Animated.parallel([
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: MOTION_DURATIONS.sheetClose,
+        easing: EASE_IN_OUT_SMOOTH,
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateY, {
+        toValue: 84,
+        duration: MOTION_DURATIONS.sheetClose,
+        easing: EASE_IN_OUT_SMOOTH,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      onClose();
+    });
+  }
+
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={handleClose}>
       <View style={styles.root}>
         <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
         </Animated.View>
         <Animated.View style={[sheetStyle, { transform: [{ translateY }] }]}>
           {children}
